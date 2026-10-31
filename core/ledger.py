@@ -15,6 +15,7 @@ Statuses:
               forced (Social Publish force=true / Social Draft force_removed=true)
   paused      (Reddit only) parked while the Reddit channel is paused; not published, not rejected
   approved    (Reddit only) approved; the owner posts it by hand and submits the URL -> published
+  scheduled   (Pinterest backfill only) approved; the daily job publishes it on `publish_on`
 """
 
 import json
@@ -33,8 +34,9 @@ REMOVED = "removed"    # post deleted manually by the owner; publishing refuses 
 PAUSED = "paused"      # Reddit only: parked while the channel is paused; neither posted nor rejected
 APPROVED = "approved"  # Reddit only: approved, waiting for the owner to post it manually and send the URL back
 PLATFORM_NAMES = {"ig": "the Instagram feed", "fb": "the Facebook Page", "story": "the Instagram stories",
-                  "reddit": "r/MaisonDeCocon"}
-CHANNEL_ORDER = ("ig", "fb", "story")
+                  "reddit": "r/MaisonDeCocon", "pin": "Pinterest"}
+SCHEDULED = "scheduled"  # Pinterest backfill: approved, published later by the daily job (<= PIN_DAILY_CAP a day)
+CHANNEL_ORDER = ("ig", "fb", "story")  # channels listed in the "Pending approvals" section (Pinterest has its own email)
 
 
 def numeric_id(gid):
