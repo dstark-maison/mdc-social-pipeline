@@ -11,6 +11,8 @@ Statuses:
   rejected    rejected in the approval step
   archived    campaign posts only: was published, then archived by hand on the platform; kept for the record,
               never published again (a published post that was withdrawn is NOT reset to draft)
+  removed     the owner deleted the live post by hand. Not published any more; never re-published unless
+              forced (Social Publish force=true / Social Draft force_removed=true)
   paused      (Reddit only) parked while the Reddit channel is paused; not published, not rejected
   approved    (Reddit only) approved; the owner posts it by hand and submits the URL -> published
 """
@@ -27,6 +29,7 @@ DRAFTS_DIR = Path("state/drafts")
 DRAFT, PUBLISHING, PUBLISHED, REJECTED = "draft", "publishing", "published", "rejected"
 ARCHIVED = "archived"  # campaign posts only: published once, archived by hand on the platform; terminal, never re-posted
 EXPIRED = "expired"    # campaign posts only: the post's day ended without a publish; never publishable again
+REMOVED = "removed"    # post deleted manually by the owner; publishing refuses it unless forced
 PAUSED = "paused"      # Reddit only: parked while the channel is paused; neither posted nor rejected
 APPROVED = "approved"  # Reddit only: approved, waiting for the owner to post it manually and send the URL back
 PLATFORM_NAMES = {"ig": "the Instagram feed", "fb": "the Facebook Page", "story": "the Instagram stories",

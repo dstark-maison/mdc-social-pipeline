@@ -60,6 +60,31 @@ def do_reject(article_id, channel):
     return f"- `{channel}`: draft rejected."
 
 
+OTHER_CHANNEL_TEXT = {
+    ledger.DRAFT: "still a draft, not approved, use '{CH} only' to post it",
+    ledger.PUBLISHED: "already published → {url}",
+    ledger.REMOVED: "removed manually by the owner, will not be re-published",
+    ledger.REJECTED: "rejected, will not be published",
+    ledger.ARCHIVED: "archived on the platform, will not be re-published",
+    ledger.EXPIRED: "expired, will not be published",
+    ledger.PUBLISHING: "publish started but never verified, needs a manual check",
+}
+
+
+def other_channel_lines(article_id, handled):
+    """One line per Instagram/Facebook channel of the article that this action did NOT touch, so a
+    partial approval (e.g. 'IG only') can never leave the other channel unnoticed."""
+    entries = ledger.load().get(article_id, {})
+    out = []
+    for ch in ledger.CHANNEL_ORDER:
+        entry = entries.get(ch)
+        if ch in handled or not entry:
+            continue
+        text = OTHER_CHANNEL_TEXT.get(entry["status"], f"status `{entry['status']}`")
+        out.append(f"- `{ch}`: " + text.format(CH=ch.upper(), url=entry.get("url")))
+    return ("\n\n**Other channels of this article**\n\n" + "\n".join(out)) if out else ""
+
+
 class Blocked(RuntimeError):
     """The approval cannot proceed. Reported like any other failure (email + issue comment)."""
 
@@ -286,6 +311,11 @@ def do_approve(article_id, channel):
     if entry["status"] == ledger.EXPIRED:
         raise Blocked("This campaign post expired: its day ended without a publish. It will not be published.")
 
+    if entry["status"] == ledger.REMOVED and os.environ.get("FORCE_REMOVED") != "true":
+        raise Blocked(f"`{channel}` of {article_id} was removed manually by the owner; it is not re-published. "
+                      f"To force it: Actions -> Social Publish -> article={article_id}, channel={channel}, force=true "
+                      "(or re-draft it with Social Draft, force_removed=true).")
+
     stop = campaign_gate(article_id, {**entry, "channel_code": channel})
     if stop:
         return stop
@@ -296,12 +326,17 @@ def do_approve(article_id, channel):
     if not (draft.get("campaign") and draft.get("image_url")):
         draft["image_url"] = config.public_raw_url(draft["image_path"])
 
+    # A forced re-publish starts from `removed` (checked above): the claim below must accept it, and a refused
+    # publish must put it back, so the removal guard is not lost.
+    start = ledger.REMOVED if entry["status"] == ledger.REMOVED else ledger.DRAFT
+    claimable = (ledger.DRAFT, ledger.APPROVED) + ((ledger.REMOVED,) if start == ledger.REMOVED else ())
+
     def mark_publishing(container_id):
         def mutate(d):
             # Compare-and-swap: ledger.update re-applies this on freshly synced state after a rejected
             # push, so of two concurrent runs for the same draft only one can claim it.
             current = (ledger.get(d, article_id, channel) or {}).get("status")
-            if current not in (ledger.DRAFT, ledger.APPROVED):
+            if current not in claimable:
                 raise Blocked(f"Another run already took this draft (status is now `{current}`); "
                               f"not publishing a second time.")
             ledger.set_entry(d, article_id, channel, status=ledger.PUBLISHING,
@@ -310,9 +345,9 @@ def do_approve(article_id, channel):
 
     def revert_publishing():
         def mutate(d):
-            ledger.set_entry(d, article_id, channel, status=ledger.DRAFT, container_id=None,
+            ledger.set_entry(d, article_id, channel, status=start, container_id=None,
                              timestamp=ledger.now())
-        ledger.update(mutate, f"Publish refused for {article_id} ({channel}), back to draft [skip ci]")
+        ledger.update(mutate, f"Publish refused for {article_id} ({channel}), back to {start} [skip ci]")
 
     result = module.publish(draft, mark_publishing, revert_publishing)
 
@@ -358,7 +393,7 @@ def main():
     if action == "reject":
         for ch in channels:
             lines.append(do_reject(article_id, ch))
-        write_result(f"**Reject `{name}`**\n\n" + "\n".join(lines))
+        write_result(f"**Reject `{name}`**\n\n" + "\n".join(lines) + other_channel_lines(article_id, channels))
         return
 
     if "reddit" in channels:
@@ -398,7 +433,8 @@ def main():
                 line += f"\n  - (failure email also failed: {http.redact(mail_exc)})"
         lines.append(line)
 
-    write_result(f"**{'⚠️ Approve' if failed else '✅ Approve'} `{name}`**\n\n" + "\n".join(lines))
+    write_result(f"**{'⚠️ Approve' if failed else '✅ Approve'} `{name}`**\n\n" + "\n".join(lines)
+                 + other_channel_lines(article_id, channels))
     if failed:
         sys.exit(1)
 
