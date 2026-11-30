@@ -645,13 +645,13 @@
     "story": {
       "article_id": "9261130003",
       "campaign": "peak-2026",
-      "container_id": null,
+      "container_id": "17921793123464795",
       "dry_run": false,
       "email_sent": true,
       "handle": "peak-2026-9261130003",
       "post_id": null,
-      "status": "draft",
-      "timestamp": "2026-11-30T09:08:01+00:00",
+      "status": "publishing",
+      "timestamp": "2026-11-30T09:09:03+00:00",
       "url": null
     }
   },
