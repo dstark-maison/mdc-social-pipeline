@@ -693,13 +693,13 @@
       "approved_at": "2026-12-01T07:17:33+00:00",
       "article_id": "9261201007",
       "campaign": "peak-2026",
-      "container_id": null,
+      "container_id": "17921898798464795",
       "dry_run": true,
       "email_sent": true,
       "handle": "peak-2026-9261201007",
       "post_id": null,
-      "status": "approved",
-      "timestamp": "2026-12-01T07:17:33+00:00",
+      "status": "publishing",
+      "timestamp": "2026-12-01T08:09:59+00:00",
       "url": null
     }
   },
