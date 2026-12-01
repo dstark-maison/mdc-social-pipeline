@@ -25,3 +25,6 @@ reddit/inbox/
 # Reddit data is private: never commit it (encrypted artifacts only, see core/reddit_store.py)
 reddit-out/
 reddit/
+
+# Pinterest token state (encrypted refresh token) - must never be committed; see storage plan
+state/pinterest_token.json
