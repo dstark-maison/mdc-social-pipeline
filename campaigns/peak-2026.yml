@@ -20,6 +20,11 @@ images:
   christmas-de:
     file: mdc-christmas-2026-social-v3-de-1080x1350.jpg
     url: https://cdn.shopify.com/s/files/1/0884/0278/8685/files/mdc-christmas-2026-social-v3-de-1080x1350.jpg?v=1794833934
+  # 2026-12-01: v4 = same background as the website hero, new text (no product-specific restriction; COCON5 now covers all products).
+  # v3 stays listed only because the skipped post 9261201004 still points at it.
+  christmas-de-v4:
+    file: mdc-christmas-2026-social-v4-de-1080x1350.jpg
+    url: https://cdn.shopify.com/s/files/1/0884/0278/8685/files/mdc-christmas-2026-social-v4-de-1080x1350.jpg?v=1796109296
 
 # /pages/latest-post (BIO_LINK_PATH) is pointed at these collections for the date range (inclusive).
 # From reset_on the pipeline's normal behaviour (newest published blog post) returns.
@@ -68,7 +73,8 @@ posts:
     type: story
     channels: [story]
     image: black-week-de-10
-  - id: "9261201004"
+  - id: "9261201004"        # REPLACED by 9261201007 on 2026-12-01: its image + caption said "auf Boomba Bamboo". Never approve.
+    skip: true
     date: 2026-12-01
     type: feed
     channels: [ig, fb]
@@ -89,7 +95,7 @@ posts:
     date: 2026-12-08
     type: story
     channels: [story]
-    image: christmas-de
+    image: christmas-de-v4
   - id: "9261121006"        # replaces 9261123001 (archived on IG + FB 2026-11-21: its image/caption said "bis zu -40%")
     date: 2026-11-21
     publish_time: "07:00"     # open all day: published on approval ("now"); nothing is published after 23:59 of the day
@@ -105,3 +111,18 @@ posts:
       Link in der Bio.
 
       EN: Black Week, 20–30 Nov – up to −10% on selected brands and the Hybrid Foam Mattress 18 cm from RIBECO at −40%. No code needed.
+  - id: "9261201007"        # replaces 9261201004 (see above)
+    date: 2026-12-01
+    type: feed
+    channels: [ig, fb]
+    image: christmas-de-v4
+    fb_cta: "Zum Shop:"     # Facebook replaces "Link in der Bio." with this + fb_link (default "Zum Angebot:")
+    fb_link: https://www.maisondecocon.com/collections/weihnachtsgeschenke?utm_source=facebook&utm_medium=social&utm_campaign=xm26
+    caption: |
+      Das weichste Geschenk zu Weihnachten. Decken für alle auf Ihrer Liste, 5% mit dem Code COCON5. Bis 10. Dezember bestellen, vor Weihnachten geliefert. Nicht mit anderen Aktionen kombinierbar.
+
+      Link in der Bio.
+
+      EN: The softest gift this Christmas. Blankets for everyone on your list, 5% with code COCON5. Order by 10 Dec for delivery before Christmas. Cannot be combined with other promotions.
+
+      #maisondecocon #weihnachtsgeschenke #geschenkideen #bettwäsche #wohnen #interior

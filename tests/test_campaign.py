@@ -14,7 +14,7 @@ from tests import test_pipeline as tp
 
 BERLIN = ZoneInfo("Europe/Berlin")
 REAL = campaign.load_manifest()   # the live manifest (Black Week post moved to 20 Nov 17:15, held)
-P1, P2, P3, P4, P5, P6 = (str(p["id"]) for p in REAL["posts"])   # P6 = the 21 Nov replacement for P1 (archived)
+P1, P2, P3, P4, P5, P6, P7 = (str(p["id"]) for p in REAL["posts"])   # P6 = the 21 Nov replacement for P1 (archived); P7 = the 1 Dec replacement for P4 (skipped: Boomba text)
 
 
 def _baseline(real):
@@ -53,16 +53,18 @@ def post(pid):
 
 
 class Manifest(unittest.TestCase):
-    def test_six_posts_in_the_agreed_order(self):
+    def test_seven_posts_in_the_agreed_order(self):
         got = [(str(p["date"]), p["type"], p["channels"], p["image"]) for p in M["posts"]]
         self.assertEqual(got, [
             ("2026-11-23", "feed", ["ig", "fb"], "black-week-de"),
             ("2026-11-27", "story", ["story"], "black-week-de-10"),
             ("2026-11-30", "story", ["story"], "black-week-de-10"),
             ("2026-12-01", "feed", ["ig", "fb"], "christmas-de"),
-            ("2026-12-08", "story", ["story"], "christmas-de"),
+            ("2026-12-08", "story", ["story"], "christmas-de-v4"),
             ("2026-11-21", "feed", ["ig", "fb"], "black-week-de-10"),
+            ("2026-12-01", "feed", ["ig", "fb"], "christmas-de-v4"),   # replaces the skipped 9261201004
         ])
+        self.assertTrue(post(P4).get("skip"))   # the old Boomba post is never drafted again
 
     def test_images_are_shopify_cdn_urls_of_the_de_files(self):
         for key, img in M["images"].items():
@@ -71,16 +73,22 @@ class Manifest(unittest.TestCase):
             self.assertIn(img["file"], img["url"])
 
     def test_captions_are_exact(self):
-        a, b = campaign.find_post(REAL, P1)["caption"], post(P4)["caption"]
+        a, b = campaign.find_post(REAL, P1)["caption"], post(P7)["caption"]
         self.assertTrue(a.startswith("Black Week bei Maison de Cocon.\n\nVom 20. bis 30. November: bis zu −40% – allen voran die Hybrid-Matratze 18 cm von RIBECO mit −40%. Dazu −10% auf VIVARAISE"))
         self.assertIn("nicht mit anderen Rabattcodes kombinierbar.\n\nRuhige Nächte, schöne Stoffe. Jetzt etwas leichter zu haben.\n\nLink in der Bio.\n\nEN: Black Week, 20–30 Nov – up to −40%", a)
         self.assertTrue(a.rstrip().endswith("#maisondecocon #blackweek #bettwäsche #schlafzimmer #wohnen #interior"))
         self.assertEqual(b.split("\n\n#")[0], (
-            "Geschenke für ruhige Nächte.\n\n"
-            "Bestellen Sie bis zum 10. Dezember für die Lieferung vor Weihnachten. Mit dem Code COCON5 erhalten Sie 5% auf Produkte von Boomba Bamboo.\n\n"
+            "Das weichste Geschenk zu Weihnachten. Decken für alle auf Ihrer Liste, 5% mit dem Code COCON5. "
+            "Bis 10. Dezember bestellen, vor Weihnachten geliefert. Nicht mit anderen Aktionen kombinierbar.\n\n"
             "Link in der Bio.\n\n"
-            "EN: Order by 10 Dec for delivery before Christmas. Code COCON5: 5% off Boomba Bamboo."))
+            "EN: The softest gift this Christmas. Blankets for everyone on your list, 5% with code COCON5. "
+            "Order by 10 Dec for delivery before Christmas. Cannot be combined with other promotions."))
         self.assertNotIn("−5%", b)
+        # COCON5 now covers every product: no live post may be Boomba-specific or use the old v3 image
+        for p in REAL["posts"]:
+            if not p.get("skip"):
+                self.assertNotIn("boomba", (p.get("caption") or "").lower(), p["id"])
+                self.assertNotIn("v3", p["image"], p["id"])
         self.assertTrue(b.rstrip().endswith("#maisondecocon #weihnachtsgeschenke #geschenkideen #bettwäsche #wohnen #interior"))
 
     def test_stories_have_no_caption(self):
@@ -124,14 +132,14 @@ class Drafts(unittest.TestCase):
         self.assertTrue(d["fb"]["image_url"].startswith("https://cdn.shopify.com/"))
 
     def test_christmas_facebook_link(self):
-        d = campaign.build_drafts(post(P4), M)
+        d = campaign.build_drafts(post(P7), M)
         fb = d["fb"]["message"]
         self.assertIn("Zum Shop: https://www.maisondecocon.com/collections/weihnachtsgeschenke?utm_source=facebook&utm_medium=social&utm_campaign=xm26", fb)
         self.assertNotIn("Bio", fb)
-        self.assertEqual(fb.replace("Zum Shop: " + post(P4)["fb_link"], "Link in der Bio."), d["ig"]["full_caption"])
+        self.assertEqual(fb.replace("Zum Shop: " + post(P7)["fb_link"], "Link in der Bio."), d["ig"]["full_caption"])
 
-    def test_christmas_image_is_the_v3_file_and_bio_link_schedule(self):
-        self.assertIn("social-v3-de-1080x1350.jpg", M["images"]["christmas-de"]["url"])
+    def test_christmas_image_is_the_v4_file_and_bio_link_schedule(self):
+        self.assertIn("social-v4-de-1080x1350.jpg", M["images"]["christmas-de-v4"]["url"])
         self.assertEqual(campaign.bio_decision(M, date(2026, 11, 23)), ("campaign", "/collections/black-friday"))
         self.assertEqual(campaign.bio_decision(M, date(2026, 12, 1)), ("campaign", "/collections/weihnachtsgeschenke"))
         self.assertEqual(campaign.bio_decision(M, date(2026, 12, 26)), ("reset", None))
@@ -577,7 +585,7 @@ class RealManifest(unittest.TestCase):
         self.assertEqual(campaign.window_state(p, REAL, at(2026, 11, 20, 16, 55)), "open")
         self.assertEqual(campaign.window_state(p, REAL, at(2026, 11, 21, 0, 0)), "expired")
         # posts without their own time keep the campaign-wide 09:00
-        p4 = campaign.find_post(REAL, P4)
+        p4 = campaign.find_post(REAL, P7)
         self.assertEqual(campaign.publish_at(p4, REAL), at(2026, 12, 1, 9, 0))
 
     def test_bio_link_range_starts_20_nov(self):
