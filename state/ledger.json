@@ -684,10 +684,10 @@
       "dry_run": true,
       "email_sent": true,
       "handle": "peak-2026-9261201007",
-      "post_id": null,
-      "status": "publishing",
-      "timestamp": "2026-12-01T08:10:07+00:00",
-      "url": null
+      "post_id": "122125283769418127",
+      "status": "published",
+      "timestamp": "2026-12-01T08:10:09+0000",
+      "url": "https://www.facebook.com/photo.php?fbid=122125283769418127&set=a.122122382391418127&type=3"
     },
     "ig": {
       "approved_at": "2026-12-01T07:17:33+00:00",
