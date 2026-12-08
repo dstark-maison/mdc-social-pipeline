@@ -745,6 +745,7 @@
   },
   "9261208005": {
     "story": {
+      "approved_at": "2026-12-08T06:19:43+00:00",
       "article_id": "9261208005",
       "campaign": "peak-2026",
       "container_id": null,
@@ -752,8 +753,8 @@
       "email_sent": true,
       "handle": "peak-2026-9261208005",
       "post_id": null,
-      "status": "draft",
-      "timestamp": "2026-12-08T06:10:29+00:00",
+      "status": "approved",
+      "timestamp": "2026-12-08T06:19:43+00:00",
       "url": null
     }
   },
