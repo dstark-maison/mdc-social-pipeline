@@ -25,3 +25,9 @@ reddit/inbox/
 # Reddit data is private: never commit it (encrypted artifacts only, see core/reddit_store.py)
 reddit-out/
 reddit/
+
+# Token files must never be committed (tokens live in Actions secrets). NOT all of state/:
+# the pipeline commits its ledger and drafts there.
+state/*token*
+*.token
+pinterest_token*.json

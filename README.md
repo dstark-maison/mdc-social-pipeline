@@ -178,3 +178,13 @@ Optional `brand-voice.md` in the repo root is added to the copy prompt.
 
 The repo is public: drafts and the ledger are readable before approval, by design.
 Reddit inputs (Search Console data, findquestions lists) must never be committed (`reddit/inbox/` is ignored).
+
+## Pinterest credentials
+
+- Tokens live only in Actions secrets. `PINTEREST_ENV` (repo variable, `sandbox` by default, or `production`) picks the API host.
+- First setup, and after switching `PINTEREST_ENV` (tokens work in one environment only):
+  `python scripts/pinterest_auth.py --env sandbox`, then set `PINTEREST_REFRESH_TOKEN` and `PINTEREST_ACCESS_TOKEN`.
+- *Social Pinterest Token* runs on the 1st and 15th. It is the only job that refreshes: it writes both token secrets with
+  `SECRETS_WRITE_PAT` and emails on failure, 20 days before the refresh token expires and 30 days before the PAT expires.
+- All other jobs only read `PINTEREST_ACCESS_TOKEN`.
+- No token in git: CI runs `scripts/check_secrets.py`. Local hook (once per clone): `git config core.hooksPath .githooks`.
