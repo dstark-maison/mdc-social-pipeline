@@ -52,9 +52,19 @@ _BIO_LINK_RE = re.compile(
 )
 
 
+# "biologisch" in its biology sense is normal sleep-article wording, not an eco claim. Only these phrases are exempt.
+_BIOLOGY_RE = re.compile(
+    r"\bbiologisch(?:e[mnrs]?)?\s+(?:uhr(?:en)?|rhythm(?:us|en))\b|\bbiologisch\s+bedingt(?:e[mnrs]?)?\b",
+    re.I,
+)
+
+
 def find_env_claim(text):
-    """First environmental claim term in `text` (OEKO-TEX name and link-in-bio CTA ignored), or None."""
-    m = ENV_CLAIM_RE.search(_BIO_LINK_RE.sub(" ", _STANDARD_RE.sub(" ", text or "")))
+    """First environmental claim term in `text` (OEKO-TEX name, link-in-bio CTA and biology phrases ignored), or None."""
+    cleaned = text or ""
+    for exempt in (_STANDARD_RE, _BIO_LINK_RE, _BIOLOGY_RE):
+        cleaned = exempt.sub(" ", cleaned)
+    m = ENV_CLAIM_RE.search(cleaned)
     return m.group(0) if m else None
 
 
