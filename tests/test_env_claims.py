@@ -14,6 +14,25 @@ class FindEnvClaim(unittest.TestCase):
         ]:
             self.assertIsNotNone(copy.find_env_claim(text), text)
 
+    def test_flags_standalone_biologisch_and_inflections(self):
+        for text in ["Biologisch angebaut", "biologische Baumwolle", "aus biologischem Anbau", "biologischer Leinen",
+                     "ein biologisches Material", "biologischen Ursprungs"]:
+            self.assertIsNotNone(copy.find_env_claim(text), text)
+
+    def test_biology_phrases_are_not_claims(self):
+        for text in ["Die biologische Uhr", "unsere biologischen Uhren", "der biologischen Uhr folgen", "ein biologischer Rhythmus",
+                     "im biologischen Rhythmus", "Biologischer Rhythmus", "biologische Rhythmen", "biologisch bedingt",
+                     "biologisch bedingte Unterschiede", "aus biologisch bedingtem Grund", "ein biologisch bedingter Effekt"]:
+            self.assertIsNone(copy.find_env_claim(text), text)
+
+    def test_claim_still_caught_next_to_a_biology_phrase(self):
+        for text in ["biologische Baumwolle", "Die biologische Uhr und biologische Baumwolle", "Biologisch bedingt? Aus Bio-Leinen.",
+                     "biologischer Anbau im Rhythmus der Natur"]:
+            self.assertIsNotNone(copy.find_env_claim(text), text)
+
+    def test_compound_ending_in_biologisch_is_not_a_claim(self):
+        self.assertIsNone(copy.find_env_claim("mikrobiologisch geprüft"))
+
     def test_plain_words_and_standard_names_are_fine(self):
         for text in ["Tencel aus Holzfasern", "OEKO-TEX® Standard 100 prüft Schadstoffe", "Schlaf, neu gedacht.", "economy size", "Biomasse-Heizung ist kein Thema", "ecosystem"]:
             # 'Biomasse' must not trip the bio rule (word-boundary), 'economy'/'ecosystem' must not trip eco

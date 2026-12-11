@@ -38,7 +38,7 @@ def _call_claude(system_prompt, user_prompt, model, max_tokens=1000):
 # --- Environmental / eco claims (claims-policy rule 4, EU 2024/825) --------------------------------------------------
 # The prompt forbids them, but a prompt is not a gate: this check runs on every generated caption and hashtag.
 ENV_CLAIM_RE = re.compile(
-    r"nachhaltig|umweltfreundlich|umweltschonend|umweltbewusst|ressourcenschonend|\böko(?!-?tex)|ökologisch|klimaneutral|recycel|recycling|biologisch abbaubar|\bbio(?:-\w+)?\b|"
+    r"nachhaltig|umweltfreundlich|umweltschonend|umweltbewusst|ressourcenschonend|\böko(?!-?tex)|ökologisch|klimaneutral|recycel|recycling|biologisch abbaubar|\bbiologisch(?:e[mnrs]?)?\b|\bbio(?:-\w+)?\b|"
     r"sustainab|eco[- ]?friendl|eco[- ]?conscious|eco[- ]?responsible|environmentally[- ](?:friendly|conscious|responsible)|\bgreener\b|\beco\b|\borganic|\brecycl|biodegrad|carbon[- ]neutral|"
     r"écologi|écoresponsable|durabilit|\bduurzaam|milieuvriendelijk",
     re.I,
@@ -52,9 +52,19 @@ _BIO_LINK_RE = re.compile(
 )
 
 
+# "biologisch" in its biology sense is normal sleep-article wording, not an eco claim. Only these phrases are exempt.
+_BIOLOGY_RE = re.compile(
+    r"\bbiologisch(?:e[mnrs]?)?\s+(?:uhr(?:en)?|rhythm(?:us|en))\b|\bbiologisch\s+bedingt(?:e[mnrs]?)?\b",
+    re.I,
+)
+
+
 def find_env_claim(text):
-    """First environmental claim term in `text` (OEKO-TEX name and link-in-bio CTA ignored), or None."""
-    m = ENV_CLAIM_RE.search(_BIO_LINK_RE.sub(" ", _STANDARD_RE.sub(" ", text or "")))
+    """First environmental claim term in `text` (OEKO-TEX name, link-in-bio CTA and biology phrases ignored), or None."""
+    cleaned = text or ""
+    for exempt in (_STANDARD_RE, _BIO_LINK_RE, _BIOLOGY_RE):
+        cleaned = exempt.sub(" ", cleaned)
+    m = ENV_CLAIM_RE.search(cleaned)
     return m.group(0) if m else None
 
 
