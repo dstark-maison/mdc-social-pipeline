@@ -36,12 +36,14 @@ def open_backfill_pins(ledger_data):
 
 
 def select(articles, ledger_data, hold=None, limit=config.PIN_WEEKLY_MAX):
-    """Published, un-held articles with no pin entry, newest first."""
+    """Published, un-held articles with no pin entry and no channel the owner removed, newest first."""
     hold = (set(config.HOLD_ARTICLE_IDS) | set(config.PIN_BACKFILL_HOLD_IDS)) if hold is None else hold
     picked = [a for a in articles
               if a["isPublished"] and a.get("publishedAt")
               and ledger.numeric_id(a["id"]) not in hold
-              and not (ledger_data.get(ledger.numeric_id(a["id"])) or {}).get("pin")]
+              and not (ledger_data.get(ledger.numeric_id(a["id"])) or {}).get("pin")
+              and not any(e.get("status") == ledger.REMOVED
+                          for e in (ledger_data.get(ledger.numeric_id(a["id"])) or {}).values())]
     picked.sort(key=lambda a: blog.parse_ts(a["publishedAt"]), reverse=True)
     return picked[:limit]
 

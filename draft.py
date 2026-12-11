@@ -180,6 +180,7 @@ def process_pin(article, model):
             post_id=None, url=None, container_id=None, batch=None, publish_on=None,
             timestamp=ledger.now(),
         )
+        data[article_id][pinterest.CODE].pop("note", None)  # e.g. 'removed manually' from an earlier pin
 
     ledger.update(mutate, f"Draft {article_id} ({article['handle']}, pin) [skip ci]",
                   {ledger.draft_path(article_id, pinterest.CODE): ledger.draft_text(draft)})

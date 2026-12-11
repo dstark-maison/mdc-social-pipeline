@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import backfill
 import draft
 import publish
 from core import approval, ledger
@@ -109,11 +110,66 @@ class DraftForce(unittest.TestCase):
         with self.assertRaises(RuntimeError) as cm:
             draft.check_explicit("5", self.ART, self.data(), hold={})
         self.assertIn("removed manually", str(cm.exception))
-        self.assertEqual(draft.check_explicit("5", self.ART, self.data(), hold={}, force_removed=True), ["ig", "fb"])
+        self.assertEqual(draft.check_explicit("5", self.ART, self.data(), hold={}, force_removed=True), ["ig", "fb", "pin"])
 
     def test_the_cron_never_picks_up_an_article_that_has_a_removed_entry(self):
         art = {"id": "gid://shopify/Article/5", "isPublished": True, "publishedAt": "2026-12-01T00:00:00Z"}
         self.assertEqual(draft.select_new_articles([art], self.data(), hold={}), [])
+
+
+class PinterestRespectsRemoved(t2.ApprovePaths):
+    def seed_pin(self, status="removed", **extra):
+        ledger.save({ID: {"pin": {"status": status, "handle": "some-post", "article_id": ID, "url": None,
+                                  "post_id": None, **extra}}})
+        ledger.write_draft(ID, "pin", {"image_path": "generated/pin.jpg"})
+        self.posted = []
+
+    def run_pin(self, fail=False, force=False, **kwargs):
+        def publish_fn(d, mark, revert):
+            mark(None)
+            if fail:
+                revert()
+                raise RuntimeError("refused")
+            self.posted.append(d)
+            return {"post_id": "p1", "url": "https://pin/1", "timestamp": "t"}
+        module = mock.Mock()
+        module.publish.side_effect = publish_fn
+        module.after_publish.return_value = None
+        env = {"GITHUB_REPOSITORY": "o/r", "GITHUB_REF_NAME": "main", "FORCE_REMOVED": "true" if force else ""}
+        with mock.patch.dict(os.environ, env), mock.patch.dict(publish.CHANNELS, {"pin": module}), \
+                mock.patch.object(ledger, "update", side_effect=self.apply):
+            return publish.do_approve(ID, "pin", **kwargs)
+
+    def apply(self, mutate, message, files=None):
+        data = ledger.load()
+        mutate(data)
+        ledger.save(data)
+        return data
+
+    def test_removed_pin_is_refused_even_for_the_daily_job_and_a_backfill_batch(self):
+        for kwargs in ({}, {"publish_now": True}):
+            self.seed_pin(batch="20261207")
+            with self.assertRaises(publish.Blocked):
+                self.run_pin(**kwargs)
+            self.assertEqual((self.status("pin"), self.posted), ("removed", []))
+
+    def test_forced_publish_works_and_a_refused_one_stays_removed(self):
+        self.seed_pin()
+        with self.assertRaises(RuntimeError):
+            self.run_pin(fail=True, force=True)
+        self.assertEqual(self.status("pin"), "removed")
+        self.run_pin(force=True)
+        self.assertEqual((self.status("pin"), len(self.posted)), ("published", 1))
+
+    def test_a_removed_pin_blocks_a_redraft(self):
+        with self.assertRaises(RuntimeError):
+            draft.check_explicit("5", {"isPublished": True}, {"5": {"pin": {"status": "removed"}}}, hold={})
+
+    def test_backfill_skips_articles_with_any_removed_channel(self):
+        arts = [{"id": f"gid://shopify/Article/{i}", "isPublished": True, "publishedAt": "2026-12-01T00:00:00Z"}
+                for i in (1, 2, 3)]
+        data = {"1": {"pin": {"status": "removed"}}, "2": {"ig": {"status": "removed"}}}
+        self.assertEqual([a["id"][-1] for a in backfill.select(arts, data, hold={})], ["3"])
 
 
 class RedraftClearsRemoved(tp.InTmp):

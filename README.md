@@ -123,6 +123,8 @@ Images are Shopify Files CDN URLs (stored in the manifest), not repo files.
 - **Boards** (`config/pinterest_boards.json`): ordered rules on the article handle map the topic to one of the five boards
   (`Bambus-Bettwäsche`, `Tencel-Bettwäsche`, `Daunendecken`, `Betten & Schlafzimmer`, `Schlafwissen`); `overrides` pin single
   articles. Board ids are resolved by exact name via the API at runtime, never stored.
+- **Removed posts:** `removed` applies to pins as to IG/FB: approving is refused without `force=true`, re-drafting needs
+  `force_removed=true`, and the backfill skips any article with a removed channel.
 - **Draft only some channels:** *Social Draft* has a `channels` input (`pin`, `ig,fb`, ...), e.g. `article_id=...` + `channels=pin`.
 - **Trial access** creates Sandbox pins visible only to the app owner; `PINTEREST_API_BASE` can point at the sandbox host.
 
