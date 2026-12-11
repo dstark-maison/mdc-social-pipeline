@@ -38,7 +38,7 @@ def _call_claude(system_prompt, user_prompt, model, max_tokens=1000):
 # --- Environmental / eco claims (claims-policy rule 4, EU 2024/825) --------------------------------------------------
 # The prompt forbids them, but a prompt is not a gate: this check runs on every generated caption and hashtag.
 ENV_CLAIM_RE = re.compile(
-    r"nachhaltig|umweltfreundlich|umweltschonend|umweltbewusst|ressourcenschonend|\böko(?!-?tex)|ökologisch|klimaneutral|recycel|recycling|biologisch abbaubar|\bbio(?:-\w+)?\b|"
+    r"nachhaltig|umweltfreundlich|umweltschonend|umweltbewusst|ressourcenschonend|\böko(?!-?tex)|ökologisch|klimaneutral|recycel|recycling|biologisch abbaubar|\bbiologisch(?:e[mnrs]?)?\b|\bbio(?:-\w+)?\b|"
     r"sustainab|eco[- ]?friendl|eco[- ]?conscious|eco[- ]?responsible|environmentally[- ](?:friendly|conscious|responsible)|\bgreener\b|\beco\b|\borganic|\brecycl|biodegrad|carbon[- ]neutral|"
     r"écologi|écoresponsable|durabilit|\bduurzaam|milieuvriendelijk",
     re.I,
