@@ -2,6 +2,8 @@
 
 ## Open
 
+- **GitHub Actions on Node 24**: bump `actions/checkout@v4` and `actions/setup-python@v5` in all workflows (GitHub warns that they target Node 20 and forces them onto Node 24; nothing breaks today).
+
 - **Pinterest** (PR #7): tokens are in Actions secrets and only `pinterest_token_refresh.py` refreshes them (see README "Pinterest credentials"). Open: Standard access, then production board IDs and `PINTEREST_ENV=production`. Git ignores token files only (`state/*token*` and similar), deliberately not all of `state/`: the pipeline commits its ledger and drafts there.
 - **28 Dec 2026 — merge the campaign cleanup PR** (`campaign-peak-2026-cleanup`): deletes
   `.github/workflows/social-campaign.yml` so no cron is left running. Until then the workflow is harmless:

@@ -95,6 +95,8 @@ jobs:
           FORCE_REMOVED: ${{ inputs.force }}
           REDDIT_ARTIFACT_KEY: ${{ secrets.REDDIT_ARTIFACT_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
+          PINTEREST_ENV: ${{ vars.PINTEREST_ENV }}
+          PINTEREST_ACCESS_TOKEN: ${{ secrets.PINTEREST_ACCESS_TOKEN }}
         run: python publish.py
 
       - name: Comment result and close the issue

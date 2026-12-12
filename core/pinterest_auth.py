@@ -36,6 +36,16 @@ def env_name(value=None):
     return name
 
 
+def scheduled_sandbox_run():
+    """True for a cron run in sandbox, which must not draft pins (manual runs may, for testing)."""
+    if os.environ.get("GITHUB_EVENT_NAME") != "schedule":
+        return False
+    try:
+        return env_name() == "sandbox"
+    except PinterestAuthError:
+        return False  # let the pin step fail and report the bad value
+
+
 def api(path, env=None):
     return HOSTS[env_name(env)] + path
 
