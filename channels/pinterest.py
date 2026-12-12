@@ -57,8 +57,9 @@ def list_boards():
         return _board_cache["boards"]
     found, bookmark = {}, None
     while True:
-        params = {"page_size": 250, **({"bookmark": bookmark} if bookmark else {})}
+        params = {"page_size": 250, "privacy": "ALL", **({"bookmark": bookmark} if bookmark else {})}
         data = http.request("GET", api("/boards"), "pinterest-boards", headers=_headers(), params=params).json()
+        print(f"  board page: {len(data.get('items', []))} item(s), bookmark={bool(data.get('bookmark'))}")
         for b in data.get("items", []):
             found[boards.norm(b["name"])] = b["id"]
         previous, bookmark = bookmark, data.get("bookmark")
