@@ -169,6 +169,14 @@ class AuthScript(Base):
         self.assertIn("boards%3Awrite", sandbox)
         self.assertNotIn("boards%3Awrite", production)
 
+    def test_hide_tokens_never_prints_a_value(self):
+        data = {"refresh_token": OLD, "access_token": ACCESS}
+        auth_script.print_tokens(data, hide=True)
+        self.assertNotIn(OLD, self.output.getvalue())
+        self.assertNotIn(ACCESS, self.output.getvalue())
+        auth_script.print_tokens(data, hide=False)
+        self.assertIn(ACCESS, self.output.getvalue())
+
     def test_callback_checks_the_state(self):
         self.assertEqual(auth_script.read_callback("/callback?code=abc&state=s", "s"), "abc")
         self.assertIsNone(auth_script.read_callback("/favicon.ico", "s"))

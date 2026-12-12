@@ -2,7 +2,7 @@
 
 ## Open
 
-- **Pinterest** (PR #7): tokens are in Actions secrets and only `pinterest_token_refresh.py` refreshes them (see README "Pinterest credentials"). Open: Standard access, then production board IDs and `PINTEREST_ENV=production`.
+- **Pinterest** (PR #7): tokens are in Actions secrets and only `pinterest_token_refresh.py` refreshes them (see README "Pinterest credentials"). Open: Standard access, then production board IDs and `PINTEREST_ENV=production`. Git ignores token files only (`state/*token*` and similar), deliberately not all of `state/`: the pipeline commits its ledger and drafts there.
 - **28 Dec 2026 — merge the campaign cleanup PR** (`campaign-peak-2026-cleanup`): deletes
   `.github/workflows/social-campaign.yml` so no cron is left running. Until then the workflow is harmless:
   no post is due after 8 Dec, the bio link is reset on 26 Dec, and from 30 Dec `bio_decision` returns `none`

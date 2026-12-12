@@ -2,6 +2,7 @@
 
     python scripts/pinterest_auth.py --env sandbox
     python scripts/pinterest_auth.py --env production
+    python scripts/pinterest_auth.py --env sandbox --hide-tokens   # for screen recordings
 
 App ID and secret come from PINTEREST_APP_ID / PINTEREST_APP_SECRET, or a prompt. Needs `pip install requests`.
 The app must list http://localhost:8080/callback as a redirect URI.
@@ -87,10 +88,18 @@ def print_boards(token, env):
         print(f"  {board['id']}  {board['name']}")
 
 
+def print_tokens(data, hide):
+    for name, key in (("PINTEREST_REFRESH_TOKEN", "refresh_token"), ("PINTEREST_ACCESS_TOKEN", "access_token")):
+        value = str(data.get(key))
+        print(f"\n{name}:\n" + ("(received, hidden)" if hide else value))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--env", required=True, choices=sorted(pinterest_auth.HOSTS))
-    env = parser.parse_args().env
+    parser.add_argument("--hide-tokens", action="store_true", help="do not print the tokens (screen recordings)")
+    args = parser.parse_args()
+    env = args.env
     app_id = os.environ.get("PINTEREST_APP_ID") or input("Pinterest app ID: ").strip()
     app_secret = os.environ.get("PINTEREST_APP_SECRET") or getpass.getpass("Pinterest app secret (hidden): ").strip()
 
@@ -103,8 +112,7 @@ def main():
         {"grant_type": "authorization_code", "code": code, "redirect_uri": REDIRECT_URI}, app_id, app_secret, env)
 
     print(f"\nSigned in ({env}). Scopes granted: {data.get('scope')}")
-    print("\nPINTEREST_REFRESH_TOKEN:\n" + str(data.get("refresh_token")))
-    print("\nPINTEREST_ACCESS_TOKEN:\n" + str(data.get("access_token")))
+    print_tokens(data, args.hide_tokens)
     print("\nSet both secrets (each command prompts for the value, so it stays out of your shell history):")
     print(f"  gh secret set PINTEREST_REFRESH_TOKEN --repo {REPO}")
     print(f"  gh secret set PINTEREST_ACCESS_TOKEN --repo {REPO}")
