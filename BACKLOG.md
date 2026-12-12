@@ -2,7 +2,7 @@
 
 ## Open
 
-- **Pinterest token state out of git** (branch `feat/pinterest-channel`, PR #7 `pinterest-phase3`). Approved target (owner, 2026-12-01): keep the rotating refresh token in the Actions secret `PINTEREST_REFRESH_TOKEN`, written back after each refresh via the GitHub API (`PUT /repos/{owner}/{repo}/actions/secrets/...`, needs a fine-grained PAT or GitHub App token with Secrets: write, stored as its own secret; `GITHUB_TOKEN` cannot write secrets), plus a workflow `concurrency` group so two runs cannot rotate the token at once. Drops the committed `state/pinterest_token.json` and the Fernet layer (`PINTEREST_STATE_KEY`); `.gitignore` already blocks the file. Not built yet.
+- **Pinterest** (PR #7): tokens are in Actions secrets and only `pinterest_token_refresh.py` refreshes them (see README "Pinterest credentials"). Open: Standard access, then production board IDs and `PINTEREST_ENV=production`. Git ignores token files only (`state/*token*` and similar), deliberately not all of `state/`: the pipeline commits its ledger and drafts there.
 - **28 Dec 2026 — merge the campaign cleanup PR** (`campaign-peak-2026-cleanup`): deletes
   `.github/workflows/social-campaign.yml` so no cron is left running. Until then the workflow is harmless:
   no post is due after 8 Dec, the bio link is reset on 26 Dec, and from 30 Dec `bio_decision` returns `none`
