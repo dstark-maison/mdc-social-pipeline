@@ -63,6 +63,7 @@ def list_boards():
             found[boards.norm(b["name"])] = b["id"]
         previous, bookmark = bookmark, data.get("bookmark")
         if not bookmark or bookmark == previous:
+            print(f"  boards visible to this token: {sorted(found) or 'none'}")
             _board_cache["boards"] = found
             return found
 
