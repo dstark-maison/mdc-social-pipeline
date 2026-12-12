@@ -2,7 +2,8 @@
 
 Same rules as IG/FB: the draft is saved at draft time, the pin is created only at
 publish time, then read back by id before the ledger says `published`.
-Boards are resolved by EXACT name via the API at runtime (ids are never stored).
+Boards: production uses the ids in config/pinterest_boards.json and never creates one; the sandbox starts
+empty, so there boards are resolved by exact name and created when missing.
 """
 
 import os
@@ -16,7 +17,7 @@ _board_cache = {}
 
 
 def api(path):
-    return f"{pinterest_auth.api_base()}/v5{path}"
+    return pinterest_auth.api(path)
 
 
 def _headers():
@@ -60,20 +61,27 @@ def list_boards():
         data = http.request("GET", api("/boards"), "pinterest-boards", headers=_headers(), params=params).json()
         for b in data.get("items", []):
             found[boards.norm(b["name"])] = b["id"]
-        bookmark = data.get("bookmark")
-        if not bookmark:
+        previous, bookmark = bookmark, data.get("bookmark")
+        if not bookmark or bookmark == previous:
             _board_cache["boards"] = found
             return found
 
 
 def resolve_board_id(name):
+    if pinterest_auth.env_name() == "production":
+        board_id = boards.load().get("production_board_ids", {}).get(name)
+        if not board_id:
+            raise RuntimeError(f"No production board id for {name!r}: add it to production_board_ids in "
+                               "config/pinterest_boards.json (scripts/pinterest_auth.py --env production lists them).")
+        return str(board_id)
     found = list_boards()
-    board_id = found.get(boards.norm(name))
-    if not board_id:
-        raise RuntimeError(f"Pinterest board {name!r} was not found. Boards the token can see "
-                           f"({len(found)}): {sorted(found)}. Create it on Pinterest with exactly this name "
-                           f"(Trial tokens only see Sandbox boards).")
-    return board_id
+    key = boards.norm(name)
+    if key not in found:
+        created = http.request("POST", api("/boards"), "pinterest-create-board", headers=_headers(),
+                               json={"name": name}).json()
+        print(f"  created sandbox board {name!r}")
+        found[key] = created["id"]
+    return found[key]
 
 
 def pin_url(pin_id):

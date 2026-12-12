@@ -1,5 +1,5 @@
 {
-  "_comment": "Article topic -> Pinterest board. Rules are evaluated in order on the hyphen-separated tokens of the article handle; the first rule with a matching phrase (and no excluded phrase) wins. 'overrides' ({numeric article id: board}) beat the rules. Board names must match the boards on Pinterest EXACTLY; ids are resolved via the API at runtime.",
+  "_comment": "Article topic -> Pinterest board. Rules are evaluated in order on the hyphen-separated tokens of the article handle; the first rule with a matching phrase (and no excluded phrase) wins. 'overrides' ({numeric article id: board}) beat the rules. Board names must match the boards on Pinterest EXACTLY. production_board_ids: the ids of the existing boards, used when PINTEREST_ENV=production; the sandbox resolves names and creates missing boards.",
   "boards": [
     "Bambus-Bettwäsche",
     "Tencel-Bettwäsche",
@@ -7,6 +7,13 @@
     "Betten & Schlafzimmer",
     "Schlafwissen"
   ],
+  "production_board_ids": {
+    "Bambus-Bettwäsche": "",
+    "Tencel-Bettwäsche": "",
+    "Daunendecken": "",
+    "Betten & Schlafzimmer": "",
+    "Schlafwissen": ""
+  },
   "default": "Schlafwissen",
   "rules": [
     {"board": "Bambus-Bettwäsche", "any": ["bamboo", "bambus"]},

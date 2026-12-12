@@ -70,4 +70,3 @@ PIN_BACKFILL_HOLD_IDS = {
 }
 PIN_DAILY_CAP = 3          # max pins published per day (backfill schedule + daily publisher)
 PIN_WEEKLY_MAX = 21        # 3 per day x 7 days = one weekly backfill batch
-PIN_REFRESH_WARN_DAYS = 30  # email when the refresh token has fewer days left than this

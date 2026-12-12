@@ -122,18 +122,15 @@ Images are Shopify Files CDN URLs (stored in the manifest), not repo files.
   Cormorant Garamond and a Jost wordmark (SIL OFL fonts in `assets/fonts/`).
 - **Boards** (`config/pinterest_boards.json`): ordered rules on the article handle map the topic to one of the five boards
   (`Bambus-Bettwäsche`, `Tencel-Bettwäsche`, `Daunendecken`, `Betten & Schlafzimmer`, `Schlafwissen`); `overrides` pin single
-  articles. Board ids are resolved by exact name via the API at runtime, never stored.
+  articles. In the sandbox boards are resolved by name and created when missing; in production the ids come from
+  `production_board_ids` and nothing is created.
 - **Removed posts:** `removed` applies to pins as to IG/FB: approving is refused without `force=true`, re-drafting needs
   `force_removed=true`, and the backfill skips any article with a removed channel.
 - **Draft only some channels:** *Social Draft* has a `channels` input (`pin`, `ig,fb`, ...), e.g. `article_id=...` + `channels=pin`.
-- **Trial access** creates Sandbox pins visible only to the app owner; `PINTEREST_API_BASE` can point at the sandbox host.
+- **Trial access:** `PINTEREST_ENV=sandbox` (default). Sandbox pins are visible only to the app owner.
 
-### Pinterest tokens (no manual renewals)
-One-time OAuth (`tools/pinterest_oauth.py`, scopes `boards:read boards:write pins:read pins:write user_accounts:read`) puts the refresh token in
-the secret `PINTEREST_REFRESH_TOKEN`. From then on the pipeline refreshes access tokens itself (`core/pinterest_auth.py`), at the
-start of every Pinterest run and weekly (*Social Pinterest Token*). If Pinterest rotates the refresh token, the new one is stored
-**encrypted** in `state/pinterest_token.json` (key = secret `PINTEREST_STATE_KEY`; a workflow cannot rewrite a secret). An email goes
-out 30 days before the refresh token expires (at most weekly); a failed refresh is a failure email.
+### Pinterest tokens
+See "Pinterest credentials" below.
 
 ### Backfill (OFF until Standard access)
 `config.PINTEREST_STANDARD_ACCESS = False` keeps `backfill.py` and `pinterest_daily.py` inert. Once approved and set to `True`:

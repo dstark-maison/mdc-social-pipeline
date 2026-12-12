@@ -169,7 +169,7 @@ def process(article, model, channels=SOCIAL):
 def process_pin(article, model):
     """Draft one article's pin: own copy/image/board, own ledger entry, own email."""
     article_id = ledger.numeric_id(article["id"])
-    pinterest_auth.preflight()  # refresh works, scopes granted, 30-day expiry warning
+    pinterest_auth.preflight()  # environment valid, access token present
     draft, image_path = pin_draft.build(article, model)
     ledger.commit_and_push([image_path], f"Add pin image for {article_id} ({article['handle']}) [skip ci]")
 

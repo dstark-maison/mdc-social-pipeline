@@ -7,6 +7,7 @@ import json
 import os
 import sys
 import unittest
+from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 from unittest import mock
 
@@ -15,7 +16,6 @@ from PIL import Image
 import backfill
 import draft
 import pinterest_daily
-import pinterest_token_check
 import publish
 from channels import facebook, instagram, pinterest
 from core import approval, boards, config, http, ledger, pin_copy, pin_draft, pin_image, pinterest_auth
@@ -121,170 +121,16 @@ class Boards(unittest.TestCase):
 
 
 class AuthBase(tp.InTmp):
-    KEY = None
-
     def setUp(self):
         super().setUp()
-        from cryptography.fernet import Fernet
-        self.key = Fernet.generate_key().decode()
         self.env = mock.patch.dict(os.environ, {
-            "PINTEREST_APP_ID": "appid", "PINTEREST_APP_SECRET": "appsecret-value", "PINTEREST_REFRESH_TOKEN": "pinr-secret-token-111",
-            "PINTEREST_STATE_KEY": self.key, "GITHUB_REPOSITORY": "o/r", "GITHUB_REF_NAME": "main",
+            "PINTEREST_ENV": "sandbox", "PINTEREST_ACCESS_TOKEN": "pina-access-token-xyz",
+            "GITHUB_REPOSITORY": "o/r", "GITHUB_REF_NAME": "main",
             "RESEND_API_KEY": "x" * 12, "RESEND_FROM": "a@b.c", "RESEND_TO": "d@e.f"})
         self.env.start()
         self.addCleanup(self.env.stop)
-        pinterest_auth._cache.clear()
-        self.addCleanup(pinterest_auth._cache.clear)
+        pinterest_auth._masked.clear()
         self.addCleanup(http._runtime_secrets.clear)
-
-    def token_response(self, refresh="pinr-secret-token-111", scope="boards:read,boards:write,pins:read,pins:write,user_accounts:read",
-                       expires_in=5184000, access="pina-access-token-xyz"):
-        return FakeResp({"access_token": access, "refresh_token": refresh, "scope": scope, "expires_in": 2592000,
-                         "refresh_token_expires_in": expires_in})
-
-
-class PinterestAuth(AuthBase):
-    def test_refresh_uses_basic_auth_and_grants_scopes(self):
-        with mock.patch.object(http, "request", return_value=self.token_response()) as req:
-            token, state = pinterest_auth.refresh()
-        self.assertEqual(token, "pina-access-token-xyz")
-        kwargs = req.call_args.kwargs
-        self.assertEqual(kwargs["data"], {"grant_type": "refresh_token", "refresh_token": "pinr-secret-token-111"})
-        self.assertEqual(kwargs["headers"]["Authorization"], "Basic " + base64.b64encode(b"appid:appsecret-value").decode())
-        self.assertEqual(http.redact("t pina-access-token-xyz"), "t ***")   # registered for redaction
-
-    def test_missing_scope_is_named(self):
-        with mock.patch.object(http, "request", return_value=self.token_response(scope="boards:read,pins:read")):
-            with self.assertRaises(pinterest_auth.PinterestAuthError) as cm:
-                pinterest_auth.refresh()
-        self.assertIn("pins:write", str(cm.exception))
-        self.assertIn("user_accounts:read", str(cm.exception))
-
-    def test_rotated_refresh_token_is_stored_encrypted_and_used_next_time(self):
-        with mock.patch.object(http, "request", return_value=self.token_response(refresh="pinr-ROTATED-token-222")):
-            pinterest_auth.refresh()
-        raw = open(pinterest_auth.STATE_PATH, encoding="utf-8").read()
-        self.assertNotIn("pinr-ROTATED-token-222", raw)                    # never plaintext in the (public) repo
-        self.assertNotIn("pinr-secret-token-111", raw)
-        state = json.loads(raw)
-        self.assertEqual(pinterest_auth.current_refresh_token(state), "pinr-ROTATED-token-222")
-        with mock.patch.object(http, "request", return_value=self.token_response(refresh="pinr-ROTATED-token-222")) as req:
-            pinterest_auth.refresh()
-        self.assertEqual(req.call_args.kwargs["data"]["refresh_token"], "pinr-ROTATED-token-222")
-
-    def test_replacing_the_secret_wins_over_a_stored_token(self):
-        with mock.patch.object(http, "request", return_value=self.token_response(refresh="pinr-ROTATED-token-222")):
-            pinterest_auth.refresh()
-        with mock.patch.dict(os.environ, {"PINTEREST_REFRESH_TOKEN": "pinr-NEW-oauth-token-333"}):
-            self.assertEqual(pinterest_auth.current_refresh_token(), "pinr-NEW-oauth-token-333")
-
-    def test_unrotated_token_does_not_rewrite_state_every_run(self):
-        calls = []
-        with mock.patch.object(http, "request", return_value=self.token_response()), \
-                mock.patch.object(ledger, "update", side_effect=lambda *a, **k: calls.append(1)):
-            pinterest_auth.refresh()                                       # first run: no state yet -> written
-        self.assertEqual(len(calls), 1)
-        state = {"refresh_expires_at": (pinterest_auth.now() + timedelta(days=59)).isoformat(timespec="seconds")}
-        calls.clear()
-        with mock.patch.object(http, "request", return_value=self.token_response()), \
-                mock.patch.object(ledger, "update", side_effect=lambda *a, **k: calls.append(1)):
-            pinterest_auth._persist(state, "pinr-secret-token-111", json.loads(self.token_response().text))
-        self.assertEqual(calls, [])                                        # expiry moved < 3 days: nothing to commit
-
-    def test_failed_refresh_is_a_clear_error_with_the_raw_body(self):
-        with mock.patch.object(http, "request", side_effect=http.ApiError('pinterest-token failed: HTTP 401: {"message":"invalid_refresh_token"}')):
-            with self.assertRaises(pinterest_auth.PinterestAuthError) as cm:
-                pinterest_auth.refresh()
-        self.assertIn("invalid_refresh_token", str(cm.exception))
-        self.assertIn("one-time OAuth", str(cm.exception))
-
-    def stale(self):
-        return http.ApiError('pinterest-token failed: HTTP 401: {"message":"invalid_refresh_token"}')
-
-    def test_overlapping_runs_retry_once_with_the_newer_stored_token(self):
-        calls = []
-
-        def request(method, url, name, **kw):
-            calls.append(kw["data"]["refresh_token"])
-            if len(calls) == 1:
-                raise self.stale()                                          # our token was just replaced by another run
-            return self.token_response(refresh="pinr-THIRD-token-444")
-
-        def resync():                                                       # the other run's state arrives via git
-            from cryptography.fernet import Fernet
-            fp = pinterest_auth.fingerprint("pinr-secret-token-111")
-            enc = Fernet(self.key.encode()).encrypt(b"pinr-OTHERRUN-token-333").decode()
-            pinterest_auth.STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
-            pinterest_auth.STATE_PATH.write_text(json.dumps({"refresh_token_enc": enc, "secret_fingerprint": fp}), encoding="utf-8")
-
-        with mock.patch.object(http, "request", side_effect=request),                 mock.patch.object(pinterest_auth, "_resync_state", side_effect=resync) as rs:
-            token, state = pinterest_auth.refresh()
-        self.assertEqual(calls, ["pinr-secret-token-111", "pinr-OTHERRUN-token-333"])
-        self.assertEqual(rs.call_count, 1)
-        self.assertEqual(token, "pina-access-token-xyz")
-        self.assertEqual(pinterest_auth.current_refresh_token(), "pinr-THIRD-token-444")   # the newest one is stored
-
-    def test_no_retry_when_the_stored_token_is_the_same_one(self):
-        with mock.patch.object(http, "request", side_effect=self.stale()) as req,                 mock.patch.object(pinterest_auth, "_resync_state"):
-            with self.assertRaises(pinterest_auth.PinterestAuthError):
-                pinterest_auth.refresh()
-        self.assertEqual(req.call_count, 1)                                 # nothing newer: fail at once, no loop
-
-    def test_only_one_retry_even_if_the_newer_token_fails_too(self):
-        def resync():
-            from cryptography.fernet import Fernet
-            fp = pinterest_auth.fingerprint("pinr-secret-token-111")
-            enc = Fernet(self.key.encode()).encrypt(b"pinr-OTHERRUN-token-333").decode()
-            pinterest_auth.STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
-            pinterest_auth.STATE_PATH.write_text(json.dumps({"refresh_token_enc": enc, "secret_fingerprint": fp}), encoding="utf-8")
-        with mock.patch.object(http, "request", side_effect=self.stale()) as req,                 mock.patch.object(pinterest_auth, "_resync_state", side_effect=resync) as rs:
-            with self.assertRaises(pinterest_auth.PinterestAuthError) as cm:
-                pinterest_auth.refresh()
-        self.assertEqual((req.call_count, rs.call_count), (2, 1))
-        self.assertIn("after a retry", str(cm.exception))
-
-    def test_resync_only_touches_git_in_ci(self):
-        with mock.patch("subprocess.run") as run:
-            with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "false"}):
-                pinterest_auth._resync_state()
-            self.assertEqual(run.call_count, 0)
-            with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}):
-                pinterest_auth._resync_state()
-            self.assertEqual(run.call_args.args[0], ["git", "pull", "--rebase", "origin", "main"])
-
-    def test_not_configured_is_a_clear_error(self):
-        with mock.patch.dict(os.environ, {"PINTEREST_STATE_KEY": ""}):
-            with self.assertRaises(pinterest_auth.PinterestAuthError) as cm:
-                pinterest_auth.refresh()
-        self.assertIn("PINTEREST_STATE_KEY", str(cm.exception))
-
-    def test_warns_by_email_30_days_before_expiry_but_only_once_a_week(self):
-        soon = (pinterest_auth.now() + timedelta(days=29)).isoformat(timespec="seconds")
-        with mock.patch.object(approval, "_send") as send:
-            self.assertTrue(pinterest_auth.maybe_warn_expiry({"refresh_expires_at": soon}))
-            self.assertIn("expires in", send.call_args[0][0])
-            state = json.load(open(pinterest_auth.STATE_PATH, encoding="utf-8"))
-            self.assertIn("warned_at", state)
-            self.assertFalse(pinterest_auth.maybe_warn_expiry(state))      # warned just now
-            old = {**state, "warned_at": (pinterest_auth.now() - timedelta(days=8)).isoformat(timespec="seconds")}
-            self.assertTrue(pinterest_auth.maybe_warn_expiry(old))         # a week later: again
-        far = (pinterest_auth.now() + timedelta(days=31)).isoformat(timespec="seconds")
-        with mock.patch.object(approval, "_send") as send:
-            self.assertFalse(pinterest_auth.maybe_warn_expiry({"refresh_expires_at": far}))
-        send.assert_not_called()
-
-    def test_weekly_token_job(self):
-        with mock.patch.dict(os.environ, {"PINTEREST_REFRESH_TOKEN": ""}), mock.patch.object(approval, "_send") as send:
-            pinterest_token_check.main()                                   # not configured yet: quiet skip
-        send.assert_not_called()
-        with mock.patch.object(http, "request", side_effect=http.ApiError("pinterest-token failed: HTTP 400: bad")), \
-                mock.patch.object(approval, "_send") as send:
-            with self.assertRaises(SystemExit):
-                pinterest_token_check.main()
-        self.assertIn("Pinterest token check failed", send.call_args[0][0])
-        with mock.patch.object(http, "request", return_value=self.token_response()), mock.patch.object(approval, "_send") as send:
-            pinterest_token_check.main()
-        send.assert_not_called()
 
 
 class PinterestChannel(AuthBase):
@@ -294,8 +140,8 @@ class PinterestChannel(AuthBase):
 
         def fake(method, url, label, **kw):
             calls.append((method, url, label, kw))
-            if label == "pinterest-token":
-                return self.token_response()
+            if label == "pinterest-create-board":
+                return FakeResp({"id": "new-board"})
             if label == "pinterest-boards":
                 return FakeResp({**pages[len(calls and [c for c in calls if c[2] == "pinterest-boards"]) - 1]})
             if label == "pinterest-create-pin":
@@ -326,14 +172,36 @@ class PinterestChannel(AuthBase):
         self.assertEqual([c[2] for c in calls].count("pinterest-boards"), 2)   # cached after the first listing
         self.assertEqual(calls[-1][3]["params"]["bookmark"], "next")
 
-    def test_missing_board_names_what_the_token_does_see(self):
-        fake, _ = self.api(pages=[{"items": [{"id": "x", "name": "Other"}]}])
+    def test_sandbox_creates_a_missing_board_once(self):
+        fake, calls = self.api(pages=[{"items": [{"id": "x", "name": "Other"}]}])
         with mock.patch.object(http, "request", fake):
+            self.assertEqual(pinterest.resolve_board_id("Daunendecken"), "new-board")
+            self.assertEqual(pinterest.resolve_board_id("Daunendecken"), "new-board")
+        created = [c for c in calls if c[2] == "pinterest-create-board"]
+        self.assertEqual([(c[0], c[1], c[3]["json"]) for c in created],
+                         [("POST", "https://api-sandbox.pinterest.com/v5/boards", {"name": "Daunendecken"})])
+
+    def test_production_uses_configured_ids_and_never_lists_or_creates(self):
+        cfg = boards.load()
+        cfg["production_board_ids"]["Daunendecken"] = "123"
+        with mock.patch.dict(os.environ, {"PINTEREST_ENV": "production"}), \
+                mock.patch.object(boards, "load", return_value=cfg), mock.patch.object(http, "request") as request:
+            self.assertEqual(pinterest.resolve_board_id("Daunendecken"), "123")
             with self.assertRaises(RuntimeError) as cm:
-                pinterest.resolve_board_id("Daunendecken")
-        self.assertIn("Daunendecken", str(cm.exception))
-        self.assertIn("Other", str(cm.exception))
-        self.assertIn("Sandbox", str(cm.exception))
+                pinterest.resolve_board_id("Schlafwissen")
+        self.assertIn("production_board_ids", str(cm.exception))
+        request.assert_not_called()
+
+    def test_configured_ids_cover_exactly_the_declared_boards(self):
+        cfg = boards.load()
+        self.assertEqual(list(cfg["production_board_ids"]), cfg["boards"])
+
+    def test_a_repeated_bookmark_does_not_loop(self):
+        page = {"items": [], "bookmark": "same"}
+        fake, calls = self.api(pages=[page, page])
+        with mock.patch.object(http, "request", fake):
+            self.assertEqual(pinterest.list_boards(), {})
+        self.assertEqual(len(calls), 2)
 
     def test_publish_creates_the_pin_and_reads_it_back(self):
         d = pin_draft_json()
@@ -384,10 +252,21 @@ class PinterestChannel(AuthBase):
         with mock.patch.dict(os.environ, {"STOREFRONT_DOMAIN": "www.maisondecocon.com"}):
             self.assertEqual(pinterest.article_url_with_utm("blog", "upholstered-headboard-guide"), URL)
 
-    def test_api_base_is_configurable(self):
-        self.assertEqual(pinterest.api("/pins"), "https://api.pinterest.com/v5/pins")
-        with mock.patch.dict(os.environ, {"PINTEREST_API_BASE": "https://api-sandbox.pinterest.com"}):
-            self.assertEqual(pinterest.api("/pins"), "https://api-sandbox.pinterest.com/v5/pins")
+    def test_api_host_follows_pinterest_env(self):
+        self.assertEqual(pinterest.api("/pins"), "https://api-sandbox.pinterest.com/v5/pins")
+        with mock.patch.dict(os.environ, {"PINTEREST_ENV": "production"}):
+            self.assertEqual(pinterest.api("/pins"), "https://api.pinterest.com/v5/pins")
+
+    def test_workflows_pass_the_access_token_only(self):
+        root = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+        for name in ("draft", "publish", "pinterest-backfill", "pinterest-daily"):
+            text = (root / f"social-{name}.yml").read_text(encoding="utf-8")
+            self.assertIn("PINTEREST_ACCESS_TOKEN: ${{ secrets.PINTEREST_ACCESS_TOKEN }}", text, name)
+            self.assertIn("PINTEREST_ENV: ${{ vars.PINTEREST_ENV }}", text, name)
+            for gone in ("PINTEREST_REFRESH_TOKEN", "PINTEREST_APP_SECRET", "PINTEREST_STATE_KEY"):
+                self.assertNotIn(gone, text, name)
+        daily = (root / "social-pinterest-daily.yml").read_text(encoding="utf-8")
+        self.assertIn("pyyaml", daily)
 
 
 class DraftWithPinterest(AuthBase):
@@ -768,28 +647,6 @@ class DailyPublisher(AuthBase):
         other = [{"id": "gid://shopify/Article/751558000000", "handle": "bedding-colors-for-bedrooms", "title": "t",
                   "isPublished": True, "publishedAt": "2026-01-01T00:00:00Z"}]
         self.assertEqual(len(backfill.select(other, {})), 1)                         # unheld articles still backfill
-
-
-class OauthTool(unittest.TestCase):
-    def test_encrypted_roundtrip_and_authorize_url(self):
-        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(__file__)), "tools"))
-        import pinterest_oauth as t
-        from cryptography.hazmat.primitives import serialization
-        from cryptography.hazmat.primitives.asymmetric import rsa
-        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        pub = key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
-        priv = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
-        msg = json.dumps({"refresh_token": "pinr_" + "x" * 1500, "scope": "a,b"})   # far beyond one RSA block
-        blob = t.encrypt(msg, pub)
-        self.assertNotIn("pinr_", blob)
-        self.assertEqual(t.decrypt(blob, priv), msg)
-        self.assertEqual(t.SCOPES, ["boards:read", "boards:write", "pins:read", "pins:write", "user_accounts:read"])
-        self.assertEqual(pinterest_auth.REQUIRED_SCOPES, t.SCOPES)
-        with mock.patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("PINTEREST_API_BASE", None)
-            self.assertEqual(t.token_url(), "https://api.pinterest.com/v5/oauth/token")
-        with mock.patch.dict(os.environ, {"PINTEREST_API_BASE": "https://api-sandbox.pinterest.com"}):
-            self.assertEqual(t.token_url(), "https://api-sandbox.pinterest.com/v5/oauth/token")
 
 
 if __name__ == "__main__":
