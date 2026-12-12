@@ -57,6 +57,9 @@ def main(today=None):
     if not config.PINTEREST_STANDARD_ACCESS:
         print("Pinterest backfill is OFF (config.PINTEREST_STANDARD_ACCESS is False: waiting for Standard access).")
         return
+    if pinterest_auth.scheduled_sandbox_run():
+        print("Pinterest backfill skipped: scheduled runs do not draft pins while PINTEREST_ENV=sandbox.")
+        return
     config.require_env(BASE_ENV + pinterest_auth.REQUIRED_ENV)
     model = os.environ.get("CLAUDE_MODEL", "claude-sonnet-5")
     today = today or datetime.now(timezone.utc).date()

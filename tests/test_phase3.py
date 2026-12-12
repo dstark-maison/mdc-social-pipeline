@@ -124,7 +124,7 @@ class AuthBase(tp.InTmp):
     def setUp(self):
         super().setUp()
         self.env = mock.patch.dict(os.environ, {
-            "PINTEREST_ENV": "sandbox", "PINTEREST_ACCESS_TOKEN": "pina-access-token-xyz",
+            "PINTEREST_ENV": "sandbox", "PINTEREST_ACCESS_TOKEN": "pina-access-token-xyz", "GITHUB_EVENT_NAME": "workflow_dispatch",
             "GITHUB_REPOSITORY": "o/r", "GITHUB_REF_NAME": "main",
             "RESEND_API_KEY": "x" * 12, "RESEND_FROM": "a@b.c", "RESEND_TO": "d@e.f"})
         self.env.start()
@@ -344,6 +344,77 @@ class DraftWithPinterest(AuthBase):
         ledger.save({"700000000099": {"pin": {"status": "draft"}}})
         ledger.write_draft("700000000099", "pin", {"title": "t", "handle": "h"})
         self.assertEqual(ledger.pending_drafts(ledger.load()), [])
+
+
+class SandboxPins(AuthBase):
+    def draft_run(self, event, env="sandbox", channels="", article=ID):
+        base = {k: "x" * 10 for k in draft.BASE_ENV + draft.META_ENV}
+        made = []
+        with mock.patch.dict(os.environ, {**base, "GITHUB_EVENT_NAME": event, "PINTEREST_ENV": env,
+                                          "ARTICLE_ID": article, "DRAFT_CHANNELS": channels}), \
+                mock.patch.object(draft.meta, "preflight"), mock.patch.object(draft.blog, "fetch_article", return_value=ART), \
+                mock.patch.object(draft.blog, "fetch_recent_articles", return_value=[]), \
+                mock.patch.object(draft, "process", side_effect=lambda a, m, ch: made.extend(ch)), \
+                mock.patch.object(draft, "process_pin", side_effect=lambda a, m: made.append("pin")):
+            draft.main()
+        return made
+
+    def test_scheduled_sandbox_runs_draft_no_pins_manual_and_production_runs_do(self):
+        self.assertEqual(self.draft_run("schedule"), ["ig", "fb"])
+        self.assertEqual(self.draft_run("schedule", env=""), ["ig", "fb"])     # unset variable means sandbox
+        self.assertEqual(self.draft_run("workflow_dispatch"), ["ig", "fb", "pin"])
+        self.assertEqual(self.draft_run("schedule", env="production"), ["ig", "fb", "pin"])
+
+    def test_scheduled_sandbox_backfill_does_nothing(self):
+        with mock.patch.object(config, "PINTEREST_STANDARD_ACCESS", True), \
+                mock.patch.dict(os.environ, {"GITHUB_EVENT_NAME": "schedule"}), \
+                mock.patch.object(backfill.blog, "fetch_all_articles") as fetch:
+            backfill.main()
+        fetch.assert_not_called()
+
+    def write_pin(self, env, article=ID, **fields):
+        with mock.patch.dict(os.environ, {"PINTEREST_ENV": env}):
+            data = ledger.load()
+            ledger.set_entry(data, article, "pin", **fields)
+            ledger.save(data)
+
+    def raw(self):
+        return json.loads(ledger.LEDGER_PATH.read_text())
+
+    def test_every_pin_write_is_marked_and_other_channels_are_not(self):
+        self.write_pin("sandbox", status="published")
+        data = ledger.load()
+        ledger.set_entry(data, ID, "ig", status="published")
+        self.assertEqual(data[ID]["pin"]["env"], "sandbox")
+        self.assertNotIn("env", data[ID]["ig"])
+
+    def test_production_ignores_sandbox_pins_everywhere(self):
+        art = {"id": f"gid://shopify/Article/{ID}", "isPublished": True, "publishedAt": "2026-12-01T00:00:00Z"}
+        for status in ("published", "scheduled", "removed", "rejected"):
+            self.write_pin("sandbox", status=status, publish_on="2026-01-01", batch="b", published_on="2026-12-12")
+            with mock.patch.dict(os.environ, {"PINTEREST_ENV": "production"}):
+                data = ledger.load()
+                self.assertIsNone(ledger.get(data, ID, "pin"), status)
+                self.assertEqual(draft.channels_to_draft(ID, data, ["pin"]), ["pin"])
+                self.assertEqual(backfill.select([art], data, hold={}), [art])
+                self.assertEqual(pinterest_daily.due(data, "2026-12-31"), [])
+                self.assertEqual(pinterest_daily.published_today(data, "2026-12-12"), 0)
+                self.assertEqual(backfill.open_backfill_pins(data), [])
+            self.assertEqual(ledger.load()[ID]["pin"]["status"], status)          # sandbox still sees it
+
+    def test_production_writes_keep_sandbox_records_until_a_real_pin_replaces_them(self):
+        self.write_pin("sandbox", status="published", post_id="s1")
+        self.write_pin("production", article="700000000099", status="draft")
+        self.assertEqual(self.raw()[ID]["pin"]["post_id"], "s1")
+        self.write_pin("production", status="draft")
+        entry = self.raw()[ID]["pin"]
+        self.assertEqual((entry["env"], entry["status"]), ("production", "draft"))
+        self.assertNotIn("post_id", entry)                                        # nothing inherited from the test pin
+
+    def test_production_and_unmarked_pins_still_count(self):
+        ledger.save({ID: {"pin": {"status": "published"}}, "700000000099": {"pin": {"status": "published", "env": "production"}}})
+        with mock.patch.dict(os.environ, {"PINTEREST_ENV": "production"}):
+            self.assertEqual(sorted(k for k, v in ledger.load().items() if v.get("pin")), [ID, "700000000099"])
 
 
 class PinApprovals(AuthBase):

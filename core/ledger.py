@@ -3,6 +3,9 @@
 state/ledger.json:  {article_id: {channel: {status, post_id, url, timestamp, ...}}}
 state/drafts/{article_id}/{channel}.json:  copy + image + target + link (handle = display only)
 
+Pin entries carry `env` (the PINTEREST_ENV they were written in). With PINTEREST_ENV=production, `sandbox` pin
+entries are hidden by load(), so test pins never block real ones; save() keeps them in the file.
+
 Statuses:
   draft       copy saved, nothing on the platform
   publishing  media_publish was called but not yet verified. Blocks automatic
@@ -49,11 +52,31 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def load():
+def _pinterest_env():
+    return os.environ.get("PINTEREST_ENV", "").strip().lower() or "sandbox"
+
+
+def _read():
     return json.loads(LEDGER_PATH.read_text()) if LEDGER_PATH.exists() else {}
 
 
+def _pop_sandbox_pins(data):
+    """{article_id: entry} of the sandbox pin entries taken out of `data`; empty unless we run in production."""
+    if _pinterest_env() != "production":
+        return {}
+    return {key: chs.pop("pin") for key, chs in data.items()
+            if not key.startswith("_") and (chs.get("pin") or {}).get("env") == "sandbox"}
+
+
+def load():
+    data = _read()
+    _pop_sandbox_pins(data)
+    return data
+
+
 def save(ledger):
+    for key, entry in _pop_sandbox_pins(_read()).items():
+        ledger.setdefault(key, {}).setdefault("pin", entry)  # a real pin entry, if there is one now, wins
     LEDGER_PATH.parent.mkdir(parents=True, exist_ok=True)
     LEDGER_PATH.write_text(json.dumps(ledger, indent=2, sort_keys=True) + "\n")
 
@@ -66,6 +89,8 @@ def set_entry(ledger, key, channel, **fields):
     """key = numeric article id. (Not named article_id: entries carry an `article_id` field.)"""
     entry = ledger.setdefault(key, {}).setdefault(channel, {})
     entry.update(fields)
+    if channel == "pin":
+        entry["env"] = _pinterest_env()
     return entry
 
 
@@ -89,7 +114,7 @@ def read_draft(article_id, channel):
 
 def stuck_entry_help(article_id, channel, entry):
     """Exact, copy-pasteable instructions for a ledger entry stuck in `publishing`."""
-    keep = {k: entry[k] for k in ("article_id", "handle") if k in entry}
+    keep = {k: entry[k] for k in ("article_id", "handle", "env") if k in entry}
     live = {**keep, "status": PUBLISHED, "post_id": "<media id from Instagram>",
             "url": "<permalink of the post>", "timestamp": "<ISO time of the post>"}
     not_live = {**keep, "status": DRAFT, "post_id": None, "url": None, "container_id": None,

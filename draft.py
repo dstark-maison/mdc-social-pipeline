@@ -195,6 +195,9 @@ def main():
     except ValueError as exc:
         print(exc)
         sys.exit(1)
+    if pinterest.CODE in wanted and pinterest_auth.scheduled_sandbox_run():
+        print("Pinterest skipped: scheduled runs do not draft pins while PINTEREST_ENV=sandbox.")
+        wanted = [c for c in wanted if c != pinterest.CODE]
     social_wanted = [c for c in wanted if c in SOCIAL]
     config.require_env(BASE_ENV + (META_ENV if social_wanted else []))
     model = os.environ.get("CLAUDE_MODEL", "claude-sonnet-5")

@@ -128,6 +128,8 @@ Images are Shopify Files CDN URLs (stored in the manifest), not repo files.
   `force_removed=true`, and the backfill skips any article with a removed channel.
 - **Draft only some channels:** *Social Draft* has a `channels` input (`pin`, `ig,fb`, ...), e.g. `article_id=...` + `channels=pin`.
 - **Trial access:** `PINTEREST_ENV=sandbox` (default). Sandbox pins are visible only to the app owner.
+  Scheduled runs draft no pins in sandbox (run *Social Draft* by hand to test). Pin ledger entries are marked
+  with their environment, and `production` ignores the sandbox ones.
 
 ### Pinterest tokens
 See "Pinterest credentials" below.
