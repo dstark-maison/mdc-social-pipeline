@@ -35,6 +35,7 @@ Pinterest asks for a screen recording that shows the OAuth sign-in and a live in
 ## Notes
 
 - Sandbox Pins and boards are visible only to you. Record while signed in to the same account.
+- Sandbox boards are named `<board> (Sandbox)`, because the sandbox refuses a name one of your real boards has.
 - If the run fails with 401, the access token is older than 30 days: run the sign-in again.
 - Do not show the token values, the app secret or the Actions secrets page.
 - Upload: Pinterest developer portal > My apps > Upgrade, attach the video and check the privacy policy link.

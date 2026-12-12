@@ -122,7 +122,7 @@ Images are Shopify Files CDN URLs (stored in the manifest), not repo files.
   Cormorant Garamond and a Jost wordmark (SIL OFL fonts in `assets/fonts/`).
 - **Boards** (`config/pinterest_boards.json`): ordered rules on the article handle map the topic to one of the five boards
   (`Bambus-Bettwäsche`, `Tencel-Bettwäsche`, `Daunendecken`, `Betten & Schlafzimmer`, `Schlafwissen`); `overrides` pin single
-  articles. In the sandbox boards are resolved by name and created when missing; in production the ids come from
+  articles. In the sandbox boards are called `<name> (Sandbox)` and created when missing (a real board's name is refused there); in production the ids come from
   `production_board_ids` and nothing is created.
 - **Removed posts:** `removed` applies to pins as to IG/FB: approving is refused without `force=true`, re-drafting needs
   `force_removed=true`, and the backfill skips any article with a removed channel.
