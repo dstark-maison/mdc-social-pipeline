@@ -25,9 +25,9 @@ ID = "700000000021"
 ART = {"id": f"gid://shopify/Article/{ID}", "handle": "upholstered-headboard-guide", "title": "Upholstered Bed Headboards",
        "publishedAt": "2026-11-02T10:00:00Z", "isPublished": True, "image": {"url": "https://img/x.jpg"}}
 URL = "https://www.maisondecocon.com/blogs/blog/upholstered-headboard-guide?utm_source=pinterest&utm_medium=social&utm_campaign=upholstered-headboard-guide"
-BOARDS_API = {"items": [{"id": "b-bam", "name": "Bambus-Bettwäsche"}, {"id": "b-ten", "name": "Tencel-Bettwäsche"},
-                        {"id": "b-dau", "name": "Daunendecken"}, {"id": "b-bed", "name": "Betten & Schlafzimmer"},
-                        {"id": "b-wis", "name": "Schlafwissen"}]}
+BOARDS_API = {"items": [{"id": "b-bam", "name": "Bambus-Bettwäsche (Sandbox)"}, {"id": "b-ten", "name": "Tencel-Bettwäsche (Sandbox)"},
+                        {"id": "b-dau", "name": "Daunendecken (Sandbox)"}, {"id": "b-bed", "name": "Betten & Schlafzimmer (Sandbox)"},
+                        {"id": "b-wis", "name": "Schlafwissen (Sandbox)"}]}
 
 
 def pin_draft_json(article_id=ID, board="Betten & Schlafzimmer", title="Polsterbett-Kopfteile: Vorteile und Pflege"):
@@ -163,8 +163,8 @@ class PinterestChannel(AuthBase):
                 "created_at": "2026-11-02T10:00:00"}
 
     def test_boards_are_resolved_by_exact_name_across_pages(self):
-        p1 = {"items": [{"id": "b-bam", "name": "Bambus-Bettwäsche"}], "bookmark": "next"}
-        p2 = {"items": [{"id": "b-bed", "name": "Betten & Schlafzimmer"}]}
+        p1 = {"items": [{"id": "b-bam", "name": "Bambus-Bettwäsche (Sandbox)"}], "bookmark": "next"}
+        p2 = {"items": [{"id": "b-bed", "name": "Betten & Schlafzimmer (Sandbox)"}]}
         fake, calls = self.api(pages=[p1, p2])
         with mock.patch.object(http, "request", fake):
             self.assertEqual(pinterest.resolve_board_id("Betten & Schlafzimmer"), "b-bed")
@@ -179,7 +179,7 @@ class PinterestChannel(AuthBase):
             self.assertEqual(pinterest.resolve_board_id("Daunendecken"), "new-board")
         created = [c for c in calls if c[2] == "pinterest-create-board"]
         self.assertEqual([(c[0], c[1], c[3]["json"]) for c in created],
-                         [("POST", "https://api-sandbox.pinterest.com/v5/boards", {"name": "Daunendecken"})])
+                         [("POST", "https://api-sandbox.pinterest.com/v5/boards", {"name": "Daunendecken (Sandbox)"})])
 
     def test_production_uses_configured_ids_and_never_lists_or_creates(self):
         cfg = boards.load()

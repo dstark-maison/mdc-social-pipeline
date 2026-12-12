@@ -3,7 +3,7 @@
 Same rules as IG/FB: the draft is saved at draft time, the pin is created only at
 publish time, then read back by id before the ledger says `published`.
 Boards: production uses the ids in config/pinterest_boards.json and never creates one; the sandbox starts
-empty, so there boards are resolved by exact name and created when missing.
+empty, so there boards are called "<name> (Sandbox)", resolved by that name and created when missing.
 """
 
 import os
@@ -76,6 +76,8 @@ def resolve_board_id(name):
             raise RuntimeError(f"No production board id for {name!r}: add it to production_board_ids in "
                                "config/pinterest_boards.json (scripts/pinterest_auth.py --env production lists them).")
         return str(board_id)
+    # The sandbox refuses a name one of the account's real boards already has, without listing that board.
+    name = f"{name} (Sandbox)"
     found = list_boards()
     key = boards.norm(name)
     if key not in found:
