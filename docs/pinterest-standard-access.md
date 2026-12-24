@@ -17,20 +17,17 @@ Pinterest asks for a screen recording that shows the OAuth sign-in and a live in
 | Time | Screen | Say |
 |---|---|---|
 | 0:00-0:10 | Website blog page | "Maison de Cocon sells bedding. This tool turns our own blog articles into Pins on our own Pinterest account. We are its only user." |
-| 0:10-0:40 | Terminal: `python scripts/pinterest_auth.py --env sandbox --hide-tokens`. Browser opens, show the consent screen with the scopes, approve, return to the terminal showing "Signed in" | "We sign in with OAuth. Pinterest asks for permission to read boards, read and write Pins, and read the account. In the sandbox we also create boards. The tokens are stored as encrypted secrets, never in code." |
+| 0:10-0:40 | Terminal: `python scripts/pinterest_auth.py --env sandbox --hide-tokens`. Browser opens, show the consent screen with the scopes, approve, return to the terminal showing "Signed in" | "We sign in with OAuth. Pinterest asks for permission to read boards, read and write Pins, and read the account. Board creation is only used to set up sandbox test boards. The tokens are stored as encrypted secrets, never in code." |
 | 0:40-0:55 | GitHub Actions > Social Draft > Run workflow: `article_id` = the article, `channels` = `pin` | "For a new article the tool drafts a German title, description and image. Nothing is posted yet." |
 | 0:55-1:15 | Email "Review + Approve (Pinterest)": show image, title, description, board and link | "Every Pin is reviewed by a person. This email shows exactly what would be published." |
-| 1:15-1:40 | Approve (see below), then the successful run with "published and verified" | "Only after approval does the tool create the Pin through the API, then reads it back to check board, title and link." |
+| 1:15-1:40 | Approve (see below), then the successful run with "published and verified" | "Only after approval does the tool create the Pin through the API, then reads it back to check board, title and link. This runs in the API sandbox because Trial access only allows writing Pins there. In production it's the same flow against our five live boards." |
 | 1:40-1:55 | The Pin on Pinterest, click through to the article | "The Pin is on our board and links to the article." |
 
-## Approving, depending on whether PR #7 is merged
+**Fallback for 1:40-1:55:** if the sandbox Pin isn't visible on the profile, show the run log read-back instead (Pin ID, board, title, link).
 
-- **Merged:** click **Approve** in the email, then **Submit new issue** on GitHub.
-- **Not merged yet:** do **not** click the email button. Issue events always run the code on `main`, which has no
-  Pinterest channel, so it would fail. Instead run both workflows on the branch `pinterest-phase3`
-  ("Use workflow from"): for publishing, GitHub Actions > Social Publish > Run workflow with `article` = the article
-  id and `channel` = `pin`. Show the email first, then this step, and say "I approve this draft".
-  The draft and ledger entry are then committed to that branch; drop those commits before merging.
+## Approving
+
+Click **Approve** in the email, then **Submit new issue** on GitHub.
 
 ## Notes
 
