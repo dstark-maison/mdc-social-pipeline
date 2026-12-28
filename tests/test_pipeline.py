@@ -13,7 +13,7 @@ from core import approval, blog, http, ledger, meta
 from channels import instagram
 
 os.environ.update(GITHUB_REPOSITORY="o/r", GITHUB_REF_NAME="main", RESEND_API_KEY="x" * 12,
-                  RESEND_FROM="a@b.c", RESEND_TO="d@e.f")
+                  RESEND_FROM="a@b.c", RESEND_TO="d@e.f", APPROVER="dstark-maison")
 
 ID = "752115122509"
 
@@ -295,7 +295,7 @@ class InstagramPublish(unittest.TestCase):
 
 
 class ApprovalRobustness(InTmp):
-    def test_workflow_trusts_author_and_title_not_the_label(self):
+    def test_workflow_trusts_listed_authors_and_title_not_the_label(self):
         import yaml
         wf = yaml.safe_load((Path(__file__).resolve().parent.parent / ".github" / "workflows"
                              / "social-publish.yml").read_text(encoding="utf-8"))
@@ -303,7 +303,7 @@ class ApprovalRobustness(InTmp):
         self.assertNotIn("labels", cond)
         for needle in ("startsWith(github.event.issue.title, 'approve:')",
                        "startsWith(github.event.issue.title, 'reject:')",
-                       "author_association == 'OWNER'", "author_association == 'COLLABORATOR'"):
+                       "github.event.issue.user.login))"):
             self.assertIn(needle, cond)
         # one group per issue: duplicate same-title issues must not cancel each other's pending run
         self.assertNotIn("issue.title", wf["concurrency"]["group"])

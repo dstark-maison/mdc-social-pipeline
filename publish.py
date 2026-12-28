@@ -399,6 +399,10 @@ def write_result(text):
 def main():
     config.require_env(REQUIRED_ENV)
     title = os.environ.get("TITLE", "")
+    approver = os.environ.get("APPROVER", "")
+    if not approval.is_approver(approver):  # second lock behind the workflow's own list
+        write_result(f"❌ Not approved: wrong GitHub account ({approver!r}). Please switch to dstark-maison.")
+        sys.exit(1)
     try:
         action, article_id, channels = parse_title(title)
     except ValueError as exc:
