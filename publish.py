@@ -336,7 +336,9 @@ def do_approve(article_id, channel, publish_now=False):
     draft = ledger.read_draft(article_id, channel)
     # Blog drafts: never use a stored URL, build it from the CURRENT repo name (renames break old ones).
     # Campaign drafts carry a Shopify CDN URL, which does not depend on the repo.
-    if not (draft.get("campaign") and draft.get("image_url")):
+    if draft.get("image_paths"):  # carousel
+        draft["image_urls"] = [config.public_raw_url(p) for p in draft["image_paths"]]
+    elif not (draft.get("campaign") and draft.get("image_url")):
         draft["image_url"] = config.public_raw_url(draft["image_path"])
 
     # Two flows start from a status other than `draft`: the daily Pinterest job (publish_now, `scheduled`) and a

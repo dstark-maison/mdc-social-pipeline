@@ -115,14 +115,21 @@ def pending_section(pending):
             f"newer drafts never replace them.</p><ul>{items}</ul>")
 
 
+def _images(preview):
+    """One picture, or all pictures of a carousel side by side in posting order."""
+    urls = preview.get("image_urls") or [preview["image_url"]]
+    width = 400 if len(urls) == 1 else 260
+    return " ".join(f'<img src="{html.escape(u, quote=True)}" style="max-width:{width}px" />' for u in urls)
+
+
 def send_draft_email(article, previews, buttons, pending=None, note="", subject_prefix=""):
-    """previews: [{label, image_url, text, target, link}], buttons: [(label, action, channels)],
+    """previews: [{label, image_url or image_urls, text, target, link}], buttons: [(label, action, channels)],
     pending: see pending_section()."""
     e = html.escape
     blocks = "".join(
         f"""
         <h3>{e(p['label'])}</h3>
-        <p><img src="{e(p['image_url'], quote=True)}" style="max-width:400px" /></p>
+        <p>{_images(p)}</p>
         <p style="white-space:pre-wrap">{e(p['text'])}</p>
         <p style="color:#666">Target: {e(p['target'])}<br>Link: {e(p['link'])}</p>
         """
