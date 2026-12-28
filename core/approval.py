@@ -3,7 +3,7 @@
 Email buttons are plain links, so they cannot call the workflow_dispatch API.
 Each button opens a prefilled GitHub issue (label "approval", title
 "<action>:<handle>:<channels>"); submitting it triggers social-publish.yml,
-which only trusts OWNER/COLLABORATOR authors.
+which only trusts the accounts in APPROVERS.
 """
 
 import html
@@ -19,6 +19,16 @@ ACTION_RE = re.compile(
     r"(?:(approve|reject):[0-9]+:(ig|fb|ig\+fb|pin|reddit|story)"
     r"|(approve-batch|reject-batch):[0-9]{8}:pin)"   # weekly Pinterest backfill batch, id = YYYYMMDD
 )
+
+
+# The only GitHub accounts whose approval counts. social-publish.yml repeats this list (a test keeps them equal).
+APPROVERS = ("dstark-maison", "drostark")
+ACCOUNT_HINT = ('<p style="font-family:sans-serif;font-weight:bold">Check first: GitHub must be signed in as '
+                'dstark-maison (COCON logo).</p>')
+
+
+def is_approver(login):
+    return (login or "").lower() in APPROVERS
 
 
 def approval_link(action, article_id, channels):
@@ -86,7 +96,7 @@ def button_block(article_id, buttons):
     primary = next((b for b in approves if "+" in b[2]), approves[0] if approves else None)
     partial = [b for b in approves if b is not primary]
     rejects = [b for b in buttons if b[1] != "approve"]
-    out = ""
+    out = ACCOUNT_HINT
     if primary:
         out += f"<p>{_big_button(primary[0], link(primary[1], primary[2]))}</p>"
     if partial:
@@ -143,8 +153,7 @@ def send_draft_email(article, previews, buttons, pending=None, note="", subject_
     <hr>
     {btns}
     <p style="color:#666;font-size:12px">A button opens a prefilled GitHub issue.
-    Click "Submit new issue" to confirm (you must be signed in as a repo
-    collaborator). Nothing publishes on its own.</p>
+    Click "Submit new issue" to confirm. Nothing publishes on its own.</p>
     {pending_section(pending)}
     """
     _send(f"{subject_prefix}Review + Approve: {article['title']}", body)
@@ -195,7 +204,7 @@ def send_reddit_draft_email(d, redraft=False):
     <p style="font-size:16px"><strong>{e(d['title'])}</strong></p>
     <h3>Post body</h3>
     <div style="white-space:pre-wrap;border:1px solid #ddd;padding:12px 16px;background:#faf9f7">{e(d['body'])}</div>
-    <hr><p>{btns}</p>
+    <hr>{ACCOUNT_HINT}<p>{btns}</p>
     <p style="color:#666;font-size:12px">Approve sends you a copy-ready email with a suggested posting day. Nothing is posted
     for you: Reddit's API is closed, so you post it by hand to r/{e(config.REDDIT_SUBREDDIT)} and send the URL back.</p>
     """
@@ -266,7 +275,7 @@ def send_pin_email(article, draft, image_url):
     body = f"""
     <h2>Pinterest: {html.escape(article['title'])}</h2>
     {_pin_block(draft, image_url, 300)}
-    <hr><p>{btns}</p>
+    <hr>{ACCOUNT_HINT}<p>{btns}</p>
     <p style="color:#666;font-size:12px">A button opens a prefilled GitHub issue. Click "Submit new issue" to confirm.
     Nothing is created on Pinterest until you approve. (Trial access: pins are visible only to the app owner.)</p>
     """
@@ -292,7 +301,7 @@ def send_pin_batch_email(batch, items, image_url_of):
     <h2>Pinterest backfill, week of {e(batch)}: {len(items)} pins</h2>
     <p style="font-family:sans-serif">Approving schedules a pin; the daily job publishes at most
     {config.PIN_DAILY_CAP} per day on the date shown. Held articles are never included.</p>
-    <p>{all_btns}</p>
+    {ACCOUNT_HINT}<p>{all_btns}</p>
     <table style="border-collapse:collapse;width:100%">{rows}</table>
     <hr><p>{all_btns}</p>
     """

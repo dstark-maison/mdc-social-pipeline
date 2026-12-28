@@ -1,16 +1,13 @@
 # Publish stage. Two ways in:
-#   1. An "approval" issue opened from an email button (Approve / Reject).
-#      Trust = the issue AUTHOR is OWNER / COLLABORATOR and the title starts
-#      with "approve:" or "reject:". The "approval" label is NOT required (a
-#      prefilled-label link is silently dropped by GitHub in some cases, which
-#      made owner approvals skip with no notice). publish.py's ACTION_RE
-#      fullmatch stays the real validator: a trusted issue with a malformed
-#      title fails loudly (issue comment + closed + failed run).
-#   2. workflow_dispatch (manual re-run, or the forced-error test).
+#   1. An issue titled "approve:..." / "reject:..." opened from an email button.
+#      Only the GitHub accounts listed below count (same list as core/approval.py: APPROVERS).
+#      No label needed. publish.py checks the account again and validates the title.
+#      Anyone else's issue goes to the `not-approved` job: closed, nothing posted,
+#      no Meta / Shopify / Pinterest secrets.
+#   2. workflow_dispatch (manual re-run, or the forced-error test), by a listed account.
 #
-# SECURITY: issue text and dispatch inputs reach the script ONLY through the
-# TITLE env var, where publish.py validates them with a strict regex.
-# Nothing user-controlled is interpolated into a `run:` line.
+# SECURITY: issue text and dispatch inputs reach the scripts ONLY through env
+# variables. Nothing user-controlled is interpolated into a `run:` line.
 
 name: Social Publish
 
@@ -61,11 +58,12 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      ((startsWith(github.event.issue.title, 'approve:') ||
+      (github.event_name == 'workflow_dispatch' &&
+       contains(fromJSON('["dstark-maison","drostark"]'), github.triggering_actor)) ||
+      (github.event_name == 'issues' &&
+       (startsWith(github.event.issue.title, 'approve:') ||
         startsWith(github.event.issue.title, 'reject:')) &&
-       (github.event.issue.author_association == 'OWNER' ||
-        github.event.issue.author_association == 'COLLABORATOR'))
+       contains(fromJSON('["dstark-maison","drostark"]'), github.event.issue.user.login))
     steps:
       - uses: actions/checkout@v4
 
@@ -80,6 +78,7 @@ jobs:
         id: run
         env:
           TITLE: ${{ github.event.issue.title || format('approve:{0}:{1}', inputs.article, inputs.channel) }}
+          APPROVER: ${{ github.event.issue.user.login || github.triggering_actor }}
           RESULT_FILE: ${{ runner.temp }}/result.md
           ACCESS_TOKEN: ${{ inputs.test_bad_token && 'invalid-token-for-failure-test' || secrets.META_SYSTEM_USER_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
@@ -120,3 +119,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: gh issue close "$ISSUE_NUMBER"
+
+  not-approved:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'issues' &&
+      (startsWith(github.event.issue.title, 'approve:') ||
+       startsWith(github.event.issue.title, 'reject:')) &&
+      !contains(fromJSON('["dstark-maison","drostark"]'), github.event.issue.user.login)
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Close and notify
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          RESEND_FROM: ${{ secrets.RESEND_FROM_IG }}
+          RESEND_TO: ${{ secrets.RESEND_TO }}
+        run: python not_approved.py

@@ -12,7 +12,7 @@ Instagram and Facebook (German copy for both) ship together from one approval; P
 2. **Approve**: the email shows the Instagram and the Facebook preview and has the buttons
    **Approve both** / **IG only** / **FB only** / **Reject** (titles `approve:{id}:ig+fb`, `:ig`, `:fb`, `reject:{id}:ig+fb`).
    Each channel has its own draft file and ledger entry, so "IG only" leaves FB as `draft` and it can be approved later.
-   Each button opens a prefilled GitHub issue (label `approval`). Click **Submit new issue**.
+   Each button opens a prefilled GitHub issue. Click **Submit new issue**, signed in as `dstark-maison`.
 3. **Publish** (`social-publish.yml`, `publish.py`): per approved channel, in order IG then FB: posts it, reads the
    post back by id (permalink/link + caption must match) and writes `state/ledger.json`. Instagram also repoints
    the bio redirect and reads that back too. The result is commented on the issue and the issue is closed.
@@ -182,11 +182,14 @@ Tokens are sent as `Authorization` headers and redacted from every log, email an
 
 ## Approval security
 
-- Only issues with the `approval` label from an `OWNER` or `COLLABORATOR` author run anything.
-  Add the account you are signed in as (e.g. `drostark`) as a collaborator.
-- The title is passed via `env:` and must fully match
-  `^(approve|reject):[0-9]+:(ig|fb|ig\+fb|pin|reddit)$` (`core/approval.py: ACTION_RE`).
-  Anything else fails. It is never interpolated into a shell line.
+- Only the GitHub accounts `dstark-maison` and `drostark` can approve or reject (`core/approval.py: APPROVERS`,
+  repeated in `social-publish.yml`; a test keeps them equal). Being a repo collaborator is not enough, and no label is needed.
+  Manual *Run workflow* publishing is limited to the same accounts.
+- An `approve:` / `reject:` issue from any other account posts nothing: it is closed with a comment, and one email is sent,
+  at most one per 24 hours (`not_approved.py`). That job gets no Meta, Shopify or Pinterest secrets.
+  GitHub's own notifications about new issues are separate from this limit.
+- The title is passed via `env:` and must fully match `ACTION_RE` in `core/approval.py`. Anything else fails.
+  It is never interpolated into a shell line.
 
 ## Manual run / failure test
 
