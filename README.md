@@ -111,6 +111,14 @@ Images are Shopify Files CDN URLs (stored in the manifest), not repo files.
   `action=reset`, `post=<its id>` clears a failed attempt.
 - **Ends**: the cleanup PR (BACKLOG.md) deletes the workflow; merge it on 28 Dec.
 
+## Carousel posts (hand-made, Instagram + Facebook)
+
+`posts/<name>.yml` holds the caption (used as written), 2-10 images in order (committed under `generated/`), the link and
+the bio line that Facebook replaces with the link. *Actions -> Social Carousel Draft* sends the one approval email;
+publishing is the normal approval issue. Instagram: carousel. Facebook: one Page post with all photos. The Instagram
+publish points `/pages/latest-post` at `link` until a later Instagram publish takes it over. One post per id and channel.
+Post ids and URLs are in `state/ledger.json`.
+
 ## Pinterest (German only)
 
 - **New posts:** the draft run also creates a pin per article, with its **own email** (Approve / Reject) sent in the same run

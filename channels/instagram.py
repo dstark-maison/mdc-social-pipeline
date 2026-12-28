@@ -43,13 +43,26 @@ def build_draft(article, article_url, content, image_repo_path):
     }
 
 
-def create_container(draft):
+def _new_container(data):
     resp = http.request(
         "POST", f"{GRAPH_BASE}/{os.environ['IG_USER_ID']}/media", "ig-create-container",
-        headers=_auth(),
-        data={"image_url": draft["image_url"], "caption": draft["full_caption"]},
+        headers=_auth(), data=data,
     )
     return resp.json()["id"]
+
+
+def create_container(draft):
+    """One image, or a carousel: one item container per `image_urls` entry (in that order) plus the parent."""
+    urls = draft.get("image_urls")
+    if not urls:
+        return _new_container({"image_url": draft["image_url"], "caption": draft["full_caption"]})
+    children = []
+    for url in urls:
+        child = _new_container({"image_url": url, "is_carousel_item": "true"})
+        wait_until_ready(child)
+        children.append(child)
+    return _new_container({"media_type": "CAROUSEL", "children": ",".join(children),
+                           "caption": draft["full_caption"]})
 
 
 def wait_until_ready(creation_id, timeout_s=90, interval_s=3):
@@ -76,7 +89,8 @@ def verify(post_id, draft, attempts=5, interval_s=3):
         try:
             resp = http.request(
                 "GET", f"{GRAPH_BASE}/{post_id}", "ig-readback",
-                headers=_auth(), params={"fields": "permalink,timestamp,caption"},
+                headers=_auth(), params={"fields": "permalink,timestamp,caption"
+                                         + (",media_type,children" if draft.get("image_urls") else "")},
             )
             info = resp.json()
             if not info.get("permalink"):
@@ -84,6 +98,10 @@ def verify(post_id, draft, attempts=5, interval_s=3):
             sent, got = draft["full_caption"].strip()[:80], (info.get("caption") or "").strip()[:80]
             if sent != got:
                 raise RuntimeError(f"Read-back caption differs from draft: {got!r} != {sent!r}")
+            if draft.get("image_urls"):
+                count = len((info.get("children") or {}).get("data", []))
+                if info.get("media_type") != "CAROUSEL_ALBUM" or count != len(draft["image_urls"]):
+                    raise RuntimeError(f"Read-back is not the drafted carousel: {info.get('media_type')}, {count} images")
             return info
         except http.ApiError as exc:
             last = exc

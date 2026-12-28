@@ -6,6 +6,7 @@ runtime from the system-user token (core.meta.page_credentials), cached for the
 process only, redacted from every log/email, and never stored.
 """
 
+import json
 import os
 import time
 
@@ -74,6 +75,8 @@ def publish(draft, mark_publishing, revert_publishing):
     ledger back to `draft` and only this channel can be retried.
     """
     page_id, _, _ = meta.page_credentials()
+    if draft.get("image_urls"):
+        return _publish_photos(page_id, draft, mark_publishing, revert_publishing)
     mark_publishing(None)
     try:
         resp = http.request(
@@ -86,6 +89,50 @@ def publish(draft, mark_publishing, revert_publishing):
     photo_id = resp.json()["id"]
     info = verify(photo_id, draft)
     return {"post_id": photo_id, "url": info["link"], "timestamp": info.get("created_time")}
+
+
+def _publish_photos(page_id, draft, mark_publishing, revert_publishing):
+    """One Page post with several photos: upload each unpublished (invisible on the Page), then one feed
+    post that attaches them in order. Only the feed post is public, so it is the guarded step."""
+    photos = [http.request("POST", f"{GRAPH_BASE}/{page_id}/photos", "fb-photo-upload", headers=_page_headers(),
+                           data={"url": url, "published": "false"}).json()["id"]
+              for url in draft["image_urls"]]
+    data = {"message": draft["message"]}
+    data.update({f"attached_media[{i}]": json.dumps({"media_fbid": pid}) for i, pid in enumerate(photos)})
+    mark_publishing(None)
+    try:
+        resp = http.request("POST", f"{GRAPH_BASE}/{page_id}/feed", "fb-feed-publish",
+                            headers=_page_headers(), data=data)
+    except http.ApiError:
+        revert_publishing()
+        raise
+    post_id = resp.json()["id"]
+    info = _verify_post(post_id, draft)
+    return {"post_id": post_id, "url": info["permalink_url"], "timestamp": info.get("created_time")}
+
+
+def _verify_post(post_id, draft, attempts=5, interval_s=3):
+    """Read the feed post back: link, the whole message and the number of photos must match."""
+    last = None
+    for _ in range(attempts):
+        try:
+            info = http.request(
+                "GET", f"{GRAPH_BASE}/{post_id}", "fb-readback", headers=_page_headers(),
+                params={"fields": "permalink_url,message,created_time,attachments{subattachments}"},
+            ).json()
+            if not info.get("permalink_url"):
+                raise RuntimeError(f"Read-back has no link: {info}")
+            if (info.get("message") or "").strip() != draft["message"].strip():
+                raise RuntimeError(f"Read-back message differs from draft: {info.get('message')!r}")
+            attached = (info.get("attachments") or {}).get("data") or [{}]
+            count = len((attached[0].get("subattachments") or {}).get("data", []))
+            if count != len(draft["image_urls"]):
+                raise RuntimeError(f"Read-back shows {count} photos, drafted {len(draft['image_urls'])}")
+            return info
+        except http.ApiError as exc:
+            last = exc
+            time.sleep(interval_s)
+    raise last
 
 
 def after_publish(draft, result):

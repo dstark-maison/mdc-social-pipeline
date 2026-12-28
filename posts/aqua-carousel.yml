@@ -1,0 +1,21 @@
+# Hand-made carousel post (Instagram + Facebook). Drafted once by Actions -> Social Carousel Draft.
+id: "9261228001"          # ledger key; numeric, not a Shopify article id
+handle: aqua-carousel
+title: Aqua carousel
+# /pages/latest-post (the Instagram bio link) points here after the Instagram publish.
+link: https://www.maisondecocon.com/pages/aqua-sets
+images:                   # 2-10, in posting order
+  - generated/carousel-9261228001-1.jpg
+  - generated/carousel-9261228001-2.jpg
+  - generated/carousel-9261228001-3.jpg
+bio_line: "Den Link zu den Sets finden Sie in der Bio."   # Facebook replaces this line with `link`
+caption: |
+  2027 beginnt in Aqua.
+
+  Eine Tagesdecke in Aqua, eine blaue Wolldecke und drei Samtkissen: mehr braucht es nicht für frische Farbe am Bett.
+
+  Auf jedes Aqua-Set gibt es 7 % Rabatt, automatisch im Warenkorb. Sie haben ein Teil schon? Einfach herausnehmen.
+
+  Den Link zu den Sets finden Sie in der Bio.
+
+  #maisondecocon #schlafzimmer #schlafzimmerideen #bettwäsche #tagesdecke
