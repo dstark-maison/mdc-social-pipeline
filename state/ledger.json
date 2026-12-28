@@ -54,6 +54,38 @@
       "url": null
     }
   },
+  "1011757154637": {
+    "fb": {
+      "article_id": "1011757154637",
+      "handle": "aqua-bedroom-ideas-2027",
+      "note": "posted by hand by the owner; no automatic post",
+      "post_id": null,
+      "status": "rejected",
+      "timestamp": "2026-12-28T10:47:54+00:00",
+      "url": null
+    },
+    "ig": {
+      "article_id": "1011757154637",
+      "handle": "aqua-bedroom-ideas-2027",
+      "note": "posted by hand by the owner; no automatic post",
+      "post_id": null,
+      "status": "rejected",
+      "timestamp": "2026-12-28T10:47:54+00:00",
+      "url": null
+    },
+    "pin": {
+      "article_id": "1011757154637",
+      "batch": null,
+      "container_id": null,
+      "env": "sandbox",
+      "handle": "aqua-bedroom-ideas-2027",
+      "post_id": null,
+      "publish_on": null,
+      "status": "draft",
+      "timestamp": "2026-12-28T10:47:54+00:00",
+      "url": null
+    }
+  },
   "202610311": {
     "reddit": {
       "batch": "20261031",
